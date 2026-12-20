@@ -6,9 +6,22 @@ pipeline {
     }
 
     stages {
-        stage('Build and Test') {
-            steps {
-                sh 'mvn clean test'
+            stage('Compile') {
+                steps {
+                    sh 'mvn clean compile'
+                }
+            }
+
+            stage('Test') {
+                steps {
+                    sh 'mvn test'
+                }
+            }
+
+            stage('Package') {
+                steps {
+                    sh 'mvn package -DskipTests'
+                }
             }
         }
     }

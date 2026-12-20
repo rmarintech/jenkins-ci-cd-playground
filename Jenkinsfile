@@ -18,10 +18,17 @@ pipeline {
         maven 'Maven 3'
     }
 
+    parameters {
+        choice(
+            name: 'DEPLOY_ENV',
+            choices: ['development', 'staging', 'production'],
+            description: 'Select the deployment environment'
+        )
+    }
+
     environment {
         APP_NAME = 'jenkins-ci-cd-playground'
         APP_VERSION = "1.0.${env.BUILD_NUMBER}"
-        DEPLOY_ENV = 'development'
     }
 
     stages {
@@ -37,7 +44,7 @@ pipeline {
 
                     echo "Application: ${env.APP_NAME}"
                     echo "Version: ${env.APP_VERSION}"
-                    echo "Environment: ${env.DEPLOY_ENV}"
+                    echo "Environment: ${params.DEPLOY_ENV}"
                 }
             }
 

@@ -34,6 +34,10 @@ pipeline {
                     echo "Workspace: ${env.WORKSPACE}"
                     echo "Node: ${env.NODE_NAME}"
                     echo "Build URL: ${env.BUILD_URL}"
+
+                    echo "Application: ${env.APP_NAME}"
+                    echo "Version: ${env.APP_VERSION}"
+                    echo "Environment: ${env.DEPLOY_ENV}"
                 }
             }
 

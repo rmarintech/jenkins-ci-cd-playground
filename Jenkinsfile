@@ -18,6 +18,12 @@ pipeline {
         maven 'Maven 3'
     }
 
+    environment {
+        APP_NAME = 'jenkins-ci-cd-playground'
+        APP_VERSION = "1.0.${env.BUILD_NUMBER}"
+        DEPLOY_ENV = 'development'
+    }
+
     stages {
 
         stage('Build Information') {

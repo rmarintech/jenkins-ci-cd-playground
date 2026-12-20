@@ -1,6 +1,19 @@
 pipeline {
     agent any
 
+    options {
+        timestamps() //Añade marcas temporales a los logs.
+
+        timeout(time: 10, unit: 'MINUTES') // Cancela el pipeline si supera los 10 minutos.
+
+        disableConcurrentBuilds() // Evita ejecuciones simultáneas del mismo Job
+
+        buildDiscarder(logRotator( // Limita el historial a 10 builds y los artefactos a los 5 builds más recientes.
+            numToKeepStr: '10',
+            artifactNumToKeepStr: '5'
+        ))
+    }
+
     tools {
         maven 'Maven 3'
     }

@@ -18,6 +18,17 @@ pipeline {
         maven 'Maven 3'
     }
 
+    stage('Build Information') {
+        steps {
+            echo "Build number: ${env.BUILD_NUMBER}"
+            echo "Job name: ${env.JOB_NAME}"
+            echo "Git commit: ${env.GIT_COMMIT}"
+            echo "Workspace: ${env.WORKSPACE}"
+            echo "Node: ${env.NODE_NAME}"
+            echo "Build URL: ${env.BUILD_URL}"
+        }
+    }
+
     stages {
         stage('Compile') {
             steps {

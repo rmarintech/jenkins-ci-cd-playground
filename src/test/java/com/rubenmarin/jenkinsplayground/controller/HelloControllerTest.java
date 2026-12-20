@@ -10,6 +10,6 @@ class HelloControllerTest {
     void shouldReturnHelloMessage() {
         HelloController controller = new HelloController();
         String response = controller.hello();
-        Assertions.assertEquals("Incorrect message", response);
+        Assertions.assertEquals("Hello Jenkins!", response);
     }
 }

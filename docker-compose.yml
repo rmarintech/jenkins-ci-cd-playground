@@ -1,0 +1,13 @@
+services:
+  jenkins:
+    image: jenkins/jenkins:lts-jdk21
+    container_name: jenkins
+    ports:
+      - "127.0.0.1:8083:8080"
+    volumes:
+      - jenkins_data:/var/jenkins_home
+    restart: unless-stopped
+
+volumes:
+  jenkins_data:
+    name: jenkins-ci-cd-playground_jenkins_data

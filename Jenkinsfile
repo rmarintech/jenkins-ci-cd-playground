@@ -68,15 +68,14 @@ pipeline {
                 stage('Code Quality') {
                     steps {
                         echo 'Checking code quality...'
-                        sh 'sleep 2'
-                        sh 'exit 1'
+                        sh 'sleep 3'
                     }
                 }
 
                 stage('Security Scan') {
                     steps {
                         echo 'Scanning security vulnerabilities...'
-                        sh 'sleep 30'
+                        sh 'sleep 3'
                     }
                 }
             }

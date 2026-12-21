@@ -65,6 +65,17 @@ pipeline {
                 sh 'mvn package -DskipTests'
             }
         }
+
+        stage('Deploy to Staging') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'staging'
+                }
+            }
+            steps {
+                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
+            }
+        }
     }
 
     post {

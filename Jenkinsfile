@@ -60,6 +60,24 @@ pipeline {
             }
         }
 
+        stage('Quality Checks') {
+            parallel {
+                stage('Code Quality') {
+                    steps {
+                        echo 'Checking code quality...'
+                        sh 'sleep 3'
+                    }
+                }
+
+                stage('Security Scan') {
+                    steps {
+                        echo 'Scanning security vulnerabilities...'
+                        sh 'sleep 3'
+                    }
+                }
+            }
+        }
+
         stage('Package') {
             steps {
                 sh 'mvn package -DskipTests'

@@ -76,6 +76,20 @@ pipeline {
                 echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
             }
         }
+
+        stage('Deploy to Production') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'production'
+                }
+            }
+            steps {
+                input message: 'Do you approve the production deployment?',
+                      ok: 'Deploy'
+
+                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
+            }
+        }
     }
 
     post {

@@ -61,18 +61,22 @@ pipeline {
         }
 
         stage('Quality Checks') {
+
+            failFast true //Si falla una rama la otra se interrumpe
+
             parallel {
                 stage('Code Quality') {
                     steps {
                         echo 'Checking code quality...'
-                        sh 'sleep 3'
+                        sh 'sleep 2'
+                        sh 'exit 1'
                     }
                 }
 
                 stage('Security Scan') {
                     steps {
                         echo 'Scanning security vulnerabilities...'
-                        sh 'sleep 3'
+                        sh 'sleep 30'
                     }
                 }
             }

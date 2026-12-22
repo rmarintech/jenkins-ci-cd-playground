@@ -12,7 +12,7 @@ Proyecto práctico para profundizar en **integración continua y entrega continu
 
 El laboratorio se desarrolla de forma incremental. En la primera etapa se ha instalado Jenkins con Docker, configurado un entorno de compilación y creado un **Freestyle Job** integrado con GitHub y Maven. Se han comprobado tanto los builds exitosos como los fallidos, la publicación de informes JUnit y el archivado de artefactos con fingerprints.
 
-El siguiente paso es ejecutar el primer **Declarative Pipeline** definido mediante un `Jenkinsfile`, trasladando la configuración del job al repositorio de código fuente.
+La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. Los controles de calidad y los despliegues todavía son simulados. El siguiente paso es integrar SonarQube.
 
 ## 🛠️ Tecnologías
 
@@ -35,33 +35,37 @@ El siguiente paso es ejecutar el primer **Declarative Pipeline** definido median
 | 1 | Aplicación Spring Boot, Actuator y tests | ✅ Completada |
 | 2 | Instalación y configuración de Jenkins con Docker | ✅ Completada |
 | 3 | Freestyle Job, Maven, GitHub, JUnit y artefactos | ✅ Completada |
-| 4 | Declarative Pipeline y Pipeline as Code | 🚧 Jenkinsfile inicial preparado; ejecución pendiente |
-| 5 | Automatización avanzada, calidad, imágenes Docker y despliegue | ⏳ Pendiente |
+| 4 | Declarative Pipeline, parámetros, paralelismo, credenciales y triggers | ✅ Completada |
+| 5 | SonarQube y Quality Gates | ⏳ Pendiente |
+| 6 | Imágenes Docker y despliegue real | ⏳ Pendiente |
 
 ## 🏗️ Arquitectura actual
 
 ```mermaid
 flowchart LR
     DEV[Desarrollador] -->|Git push| GH[GitHub: rama main]
-    DEV -->|Build Now| J[Jenkins Controller]
-    GH -->|Checkout| W
+    DEV -->|Build with Parameters| J
     subgraph D[Contenedor Jenkins - Docker]
-        J --> E[Nodo integrado / Executor]
+        J[Jenkins Controller] --> E[Nodo integrado / Executor]
         E --> W[Workspace]
-        W --> M[Maven: clean package]
+        W --> M[Pipeline Maven]
         M --> T[Tests JUnit]
-        T -->|OK| P[JAR ejecutable]
+        T -->|OK| Q[Controles de calidad simulados]
+        Q --> P[JAR ejecutable]
         T --> R[Informes XML]
         R --> J
         P --> A[Artefactos archivados y fingerprints]
+        J --> C[Almacén de credenciales]
     end
+    J -->|pollSCM cada 2 min| GH
+    GH -->|Checkout| W
     J -.-> V[(Volumen jenkins_data)]
     A -.-> V
 ```
 
-Jenkins descarga el código de la rama `main` del repositorio GitHub y ejecuta Maven dentro del contenedor Linux. Los informes de tests y el JAR quedan asociados al build correspondiente. La configuración, los plugins, las instalaciones de herramientas y el historial de Jenkins se conservan en un volumen Docker.
+Jenkins descarga el código de la rama `main` y ejecuta Maven dentro del contenedor Linux. Los informes de tests y el JAR quedan asociados al build correspondiente. La configuración, los plugins, las herramientas, las credenciales y el historial de Jenkins se conservan en un volumen Docker.
 
-En esta primera fase los builds se lanzan manualmente mediante **Build Now**. Todavía no se han configurado webhooks ni despliegues automáticos.
+El Freestyle Job se ejecuta manualmente. El Declarative Pipeline admite tanto ejecuciones manuales parametrizadas como ejecuciones automáticas mediante `pollSCM`. No se han configurado webhooks ni despliegues reales.
 
 ## 💡 Conceptos fundamentales de Jenkins
 
@@ -118,7 +122,7 @@ mvn spring-boot:run
 | GET | <http://localhost:8080/api/hello> | `Hello Jenkins!` |
 | GET | <http://localhost:8080/actuator/health> | `{"status":"UP"}` |
 
-El endpoint de Actuator permitirá implementar más adelante smoke tests para verificar la salud de la aplicación después de un despliegue. En esta fase todavía no se realiza un despliegue desde Jenkins.
+El endpoint de Actuator permitirá implementar más adelante smoke tests para verificar la salud de la aplicación después de un despliegue. Actualmente los despliegues desde Jenkins son simulados.
 
 ### 3. Levantar Jenkins mediante Docker Compose
 
@@ -181,7 +185,7 @@ No incluir la contraseña inicial ni las credenciales de administración en el r
 | JUnit | Publicación de resultados de tests. |
 | Locale | Configuración del idioma de Jenkins. |
 | GitHub | Integración con GitHub; los webhooks se abordarán más adelante. |
-| Credentials Binding | Gestión de credenciales para futuras etapas del pipeline. |
+| Credentials Binding | Inyección temporal de secretos en las etapas del pipeline. |
 
 Se ha utilizado la instalación de plugins sugeridos. Git, JUnit y la configuración de pipelines forman parte del entorno de trabajo del laboratorio; no se ha comprobado individualmente el inventario completo de plugins ni sus versiones.
 
@@ -195,7 +199,7 @@ Acceder a **Manage Jenkins → Tools → Maven installations → Add Maven**:
 
 | Campo | Valor |
 | --- | --- |
-| Name | `Maven-3` (o el nombre exacto de la instalación creada) |
+| Name | `Maven 3` (nombre exacto configurado) |
 | Install automatically | Activado |
 | Version | `3.9.16` |
 
@@ -395,41 +399,11 @@ Conviene separar cambios de infraestructura, código de aplicación, tests y pip
 
 ## 📜 Declarative Pipeline y Pipeline as Code
 
-El Freestyle Job permite aprender la mecánica de Jenkins, pero su configuración reside principalmente en la propia instancia de Jenkins. Un `Jenkinsfile` permite conservar la definición del pipeline junto al código y revisar sus cambios mediante Git.
+El Freestyle Job permite aprender la mecánica de Jenkins, pero su configuración reside principalmente en la propia instancia de Jenkins. Un `Jenkinsfile` permite conservar la definición del pipeline junto al código, versionarla y revisar sus cambios mediante Git.
 
-Se ha preparado el primer `Jenkinsfile` en la raíz del proyecto:
+### 4.1. Configuración del Pipeline Job
 
-```groovy
-pipeline {
-    agent any
-
-    tools {
-        maven 'Maven-3'
-    }
-
-    stages {
-        stage('Build and Test') {
-            steps {
-                sh 'mvn clean test'
-            }
-        }
-    }
-}
-```
-
-| Directiva | Finalidad |
-| --- | --- |
-| `pipeline` | Define un pipeline declarativo. |
-| `agent any` | Permite ejecutar el pipeline en cualquier nodo disponible. |
-| `tools` | Solicita la instalación de Maven configurada en Jenkins. |
-| `stages` / `stage` | Organiza las operaciones en etapas. |
-| `steps` / `sh` | Ejecuta los comandos de cada etapa en el entorno Linux. |
-
-Adaptar `Maven-3` si el nombre real de la herramienta configurada es distinto.
-
-### Próxima configuración (todavía pendiente de ejecutar)
-
-Crear un job de tipo **Pipeline**, independiente del Freestyle Job, con estos parámetros:
+Se ha creado un job independiente del Freestyle Job mediante **New Item → Pipeline**:
 
 | Campo | Valor |
 | --- | --- |
@@ -437,33 +411,497 @@ Crear un job de tipo **Pipeline**, independiente del Freestyle Job, con estos pa
 | Definition | Pipeline script from SCM |
 | SCM | Git |
 | Repository URL | `https://github.com/rmarintech/jenkins-ci-cd-playground.git` |
-| Credentials | None |
+| Credentials | None (repositorio público) |
 | Branch Specifier | `*/main` |
 | Script Path | `Jenkinsfile` |
 | Lightweight checkout | Activado |
 
-Antes de ejecutar el job, comprobar que el `Jenkinsfile` está versionado y disponible en la rama remota `main`. Jenkins recuperará el pipeline desde el repositorio; su primer objetivo será compilar y ejecutar los tests. La publicación JUnit y el archivado de artefactos se incorporarán al pipeline posteriormente; hasta ahora están configurados únicamente en el Freestyle Job.
+El primer pipeline agrupaba compilación y tests en una etapa `Build and Test`. Tras comprobar su ejecución, se separaron las etapas y se añadieron nuevas directivas de forma incremental.
+
+Con `Pipeline script from SCM`, Jenkins obtiene la definición del pipeline desde Git. El checkout del código de la aplicación se realiza automáticamente mediante el comportamiento predeterminado del Declarative Pipeline. Lightweight checkout permite recuperar inicialmente el `Jenkinsfile` sin necesitar un checkout completo para leerlo, cuando el SCM lo admite.
+
+### 4.2. Compilación, testing y empaquetado
+
+| Stage | Comando | Finalidad |
+| --- | --- | --- |
+| Compile | `mvn clean compile` | Limpiar los resultados anteriores y compilar. |
+| Test | `mvn test` | Ejecutar los tests. |
+| Package | `mvn package -DskipTests` | Generar el JAR sin repetir la ejecución de los tests. |
+
+Las etapas se ejecutan secuencialmente. Si un comando devuelve un código de salida distinto de cero, el paso `sh` falla y las siguientes etapas normalmente se omiten. Maven puede volver a recorrer fases previas de su ciclo de vida; separar las etapas es una decisión didáctica para visualizar el pipeline en Jenkins.
+
+### 4.3. Acciones posteriores a la ejecución (`post`)
+
+```groovy
+post {
+    always {
+        junit 'target/surefire-reports/*.xml'
+    }
+    success {
+        archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+    }
+}
+```
+
+| Condición | Finalidad |
+| --- | --- |
+| `always` | Ejecutar la acción independientemente del resultado del pipeline. |
+| `success` | Ejecutar la acción cuando el resultado es exitoso. |
+| `failure` | Ejecutar acciones específicas ante un fallo (disponible, no configurada). |
+| `unstable` | Ejecutar acciones ante un build inestable (disponible, no configurada). |
+| `cleanup` | Ejecutar tareas de limpieza después del resto de condiciones (disponible, no configurada). |
+
+Se ha comprobado la publicación de resultados JUnit y el archivado del JAR con fingerprints desde el Declarative Pipeline. Si se produce un fallo antes de generar los informes XML, la acción `junit` también puede fallar por ausencia de ficheros; es una consideración para futuras mejoras del manejo de errores.
+
+### 4.4. Opciones de ejecución (`options`)
+
+```groovy
+options {
+    timestamps()
+    timeout(time: 10, unit: 'MINUTES')
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(
+        numToKeepStr: '10',
+        artifactNumToKeepStr: '5'
+    ))
+}
+```
+
+| Opción | Finalidad |
+| --- | --- |
+| `timestamps()` | Añadir marcas temporales a los logs. |
+| `timeout` | Interrumpir el pipeline si supera los 10 minutos de ejecución, incluida la espera de aprobación manual. |
+| `disableConcurrentBuilds()` | Evitar ejecuciones simultáneas del mismo job; las nuevas ejecuciones esperan su turno. |
+| `buildDiscarder` | Configurar la retención del historial y los artefactos. |
+| `numToKeepStr: '10'` | Conservar normalmente los 10 builds más recientes. |
+| `artifactNumToKeepStr: '5'` | Conservar normalmente los artefactos de los 5 builds más recientes. |
+
+La retención puede respetar builds protegidos u otras excepciones de Jenkins. Se ha comprobado la aparición de timestamps en el Console Output; no se ha forzado el timeout ni verificado individualmente la purga de builds o la cola de ejecuciones concurrentes.
+
+### 4.5. Variables de entorno de Jenkins
+
+La etapa `Build Information` muestra los metadatos de cada ejecución:
+
+| Variable | Contenido |
+| --- | --- |
+| `env.BUILD_NUMBER` | Número del build. |
+| `env.JOB_NAME` | Nombre del job. |
+| `env.GIT_COMMIT` | Hash del commit recuperado mediante checkout. |
+| `env.WORKSPACE` | Directorio de trabajo. |
+| `env.NODE_NAME` | Nodo de ejecución (`built-in` en el laboratorio). |
+| `env.BUILD_URL` | URL del build. |
+
+Ejemplo comprobado en el build #6:
+
+```text
+Build number: 6
+Job name: jenkins-playground-pipeline
+Git commit: 26dc90ca5c32c4060f018f6201a6a3b09770779c
+Workspace: /var/jenkins_home/workspace/jenkins-playground-pipeline
+Node: built-in
+Build URL: http://localhost:8083/job/jenkins-playground-pipeline/6/
+```
+
+### 4.6. Variables propias (`environment`)
+
+```groovy
+environment {
+    APP_NAME = 'jenkins-ci-cd-playground'
+    APP_VERSION = "1.0.${env.BUILD_NUMBER}"
+}
+```
+
+`APP_VERSION` identifica cada ejecución mediante una versión derivada del número de build. Todavía no modifica la versión del `pom.xml` ni el nombre del JAR generado. Se utilizará más adelante para etiquetar imágenes Docker y facilitar la trazabilidad de los despliegues.
+
+### 4.7. Pipelines parametrizados (`parameters`)
+
+```groovy
+parameters {
+    choice(
+        name: 'DEPLOY_ENV',
+        choices: ['development', 'staging', 'production'],
+        description: 'Select the deployment environment'
+    )
+}
+```
+
+El parámetro se consulta mediante `params.DEPLOY_ENV`. Jenkins presenta el formulario **Build with Parameters**, que permite seleccionar el entorno al iniciar el build. El primer valor (`development`) es el predeterminado y se utiliza en las ejecuciones automáticas de este laboratorio.
+
+Al introducir o modificar parámetros en el `Jenkinsfile`, una ejecución puede ser necesaria para actualizar la configuración del job y mostrar el nuevo formulario. Los cambios ordinarios de etapas no deberían requerir dos builds.
+
+### 4.8. Ejecución condicional (`when`)
+
+```groovy
+stage('Deploy to Staging') {
+    when {
+        expression {
+            params.DEPLOY_ENV == 'staging'
+        }
+    }
+    steps {
+        echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
+    }
+}
+```
+
+Se han comprobado ambos comportamientos: con `staging` se ejecuta la etapa; con `development` Jenkins muestra `Stage "Deploy to Staging" skipped due to when conditional`. Omitir una etapa mediante una condición no constituye un fallo.
+
+### 4.9. Aprobación manual (`input`)
+
+La etapa de producción solicita una aprobación antes del despliegue simulado:
+
+```groovy
+stage('Deploy to Production') {
+    when {
+        expression {
+            params.DEPLOY_ENV == 'production'
+        }
+    }
+    steps {
+        input message: 'Do you approve the production deployment?',
+              ok: 'Deploy'
+        echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
+    }
+}
+```
+
+| Entorno seleccionado | Staging | Production |
+| --- | --- | --- |
+| `development` | Se omite | Se omite |
+| `staging` | Se ejecuta | Se omite |
+| `production` | Se omite | Solicita aprobación manual |
+
+Se ha completado una ejecución de producción con `SUCCESS`. La aprobación se encuentra dentro de `steps`, por lo que solamente se solicita si se cumple `when`. El tiempo de espera cuenta dentro del timeout global. No se ha configurado una lista específica de aprobadores (`submitter`) ni se ha probado el rechazo manual.
+
+> [!NOTE]
+> Los despliegues son simulaciones mediante `echo`. Seleccionar `production` no despliega ninguna aplicación real. Los permisos de aprobación y la promoción de un mismo artefacto entre entornos se deberán abordar antes de implementar CD real.
+
+### 4.10. Ejecución paralela y gestión de fallos (`parallel`, `failFast`)
+
+```groovy
+stage('Quality Checks') {
+    failFast true
+    parallel {
+        stage('Code Quality') {
+            steps {
+                echo 'Checking code quality...'
+                sh 'sleep 3'
+            }
+        }
+        stage('Security Scan') {
+            steps {
+                echo 'Scanning security vulnerabilities...'
+                sh 'sleep 3'
+            }
+        }
+    }
+}
+```
+
+Se comprobó que las dos ramas comenzaban a las `10:22:12`, confirmando su ejecución simultánea. Ambas utilizan el mismo nodo y workspace; paralelismo no implica necesariamente máquinas diferentes. En un pipeline real deben evitarse escrituras concurrentes incompatibles sobre los mismos ficheros.
+
+`failFast true` solicita la interrupción de las demás ramas cuando una falla. Para practicarlo se modificó temporalmente `Code Quality` con `sleep 2` y `exit 1`, y `Security Scan` con `sleep 30`. El resultado observado fue:
+
+```text
+ERROR: script returned exit code 1
+Finished: FAILURE
+```
+
+No se conservó el fragmento del log que confirmaría la interrupción anticipada de `Security Scan`. Después se restauraron ambos `sleep 3`, manteniendo `failFast true`, y se recuperó el estado `SUCCESS`.
+
+Las comprobaciones de calidad y seguridad todavía son simuladas. El análisis real de código comenzará con SonarQube.
+
+### 4.11. Gestión de credenciales (`Credentials`)
+
+Jenkins permite almacenar secretos fuera del código fuente y referenciarlos por su ID. Entre los tipos de credenciales habituales se encuentran Secret text, Username with password, SSH Username with private key, Secret file y Certificate.
+
+Para este laboratorio se creó una credencial ficticia en **Manage Jenkins → Credentials → System → Global credentials (unrestricted) → Add Credentials**:
+
+| Campo | Valor |
+| --- | --- |
+| Kind | Secret text |
+| Scope | Global |
+| Secret | Valor ficticio introducido en la interfaz (no versionado) |
+| ID | `demo-api-token` |
+| Description | Demo API token for Jenkins playground |
+
+La etapa `Credentials Demo` utiliza el plugin Credentials Binding:
+
+```groovy
+stage('Credentials Demo') {
+    steps {
+        withCredentials([
+            string(credentialsId: 'demo-api-token', variable: 'API_TOKEN')
+        ]) {
+            sh '''
+                if [ -n "$API_TOKEN" ]; then
+                    echo "API token successfully loaded"
+                else
+                    exit 1
+                fi
+            '''
+        }
+    }
+}
+```
+
+`withCredentials` inyecta el secreto temporalmente como variable de entorno dentro de su bloque. Las comillas simples triples evitan que Groovy interpole el valor; es el shell quien expande `$API_TOKEN`.
+
+Resultado comprobado:
+
+```text
+Masking supported pattern matches of $API_TOKEN
++ [ -n **** ]
++ echo API token successfully loaded
+API token successfully loaded
+```
+
+El enmascaramiento de Jenkins reduce exposiciones accidentales en los logs, pero no es una frontera de seguridad. No se deben imprimir secretos, permitir acceso a pipelines no confiables ni asumir que el enmascaramiento cubre todas las formas de exponerlos. La credencial de ejemplo debe crearse en cada instalación que ejecute este Jenkinsfile.
+
+### 4.12. Automatización de builds (`triggers`)
+
+```groovy
+triggers {
+    pollSCM('H/2 * * * *')
+}
+```
+
+`pollSCM` consulta Git aproximadamente cada dos minutos y lanza un build cuando detecta cambios. `H` distribuye las consultas en función del job para evitar concentrarlas todas en el mismo instante.
+
+| Mecanismo | Comportamiento |
+| --- | --- |
+| `pollSCM` | Consulta periódica al SCM y ejecución cuando hay cambios. |
+| `cron` | Ejecución periódica aunque no haya cambios en Git. |
+| `upstream` | Ejecución vinculada al resultado de otro job. |
+| Webhook | Notificación enviada desde GitHub a Jenkins ante un evento. |
+
+Se eligió `pollSCM` porque Jenkins está publicado en localhost y puede consultar GitHub sin que GitHub necesite acceder a la instancia local.
+
+Procedimiento comprobado:
+
+1. Versionar el bloque `triggers` y ejecutar el pipeline manualmente una vez para registrar el trigger.
+2. Añadir un comentario al `Jenkinsfile`, realizar un commit y enviarlo a GitHub.
+3. No iniciar ningún build manualmente. Jenkins detecta el cambio e inicia una ejecución automática.
+
+Resultado confirmado: `Started by an SCM change`. Las consultas pueden revisarse desde **Polling Log**. Los builds automáticos utilizan `development` como valor predeterminado, por lo que no entran en las etapas de despliegue simulado.
+
+### 4.13. Flujo completo del pipeline actual
+
+```mermaid
+flowchart TD
+    G[GitHub: main] --> C[Checkout]
+    M[Build with Parameters] --> C
+    C --> I[Build Information]
+    I --> K[Credentials Demo]
+    K --> B[Compile]
+    B --> T[Test]
+    T --> Q{Quality Checks - parallel}
+    Q --> CQ[Code Quality - simulado]
+    Q --> SS[Security Scan - simulado]
+    CQ --> P[Package]
+    SS --> P
+    P --> D{DEPLOY_ENV}
+    D -->|development| F[Fin de etapas]
+    D -->|staging| S[Deploy to Staging - simulado]
+    D -->|production| A{Aprobación manual}
+    A -->|Deploy| PR[Deploy to Production - simulado]
+    A -->|Abort| X[Build abortado]
+    S --> F
+    PR --> F
+    F --> POST[Post: JUnit siempre, artefactos si SUCCESS]
+    X --> POST
+```
+
+Las dos ramas de `Quality Checks` deben terminar correctamente para continuar a `Package`. Ante un fallo, las etapas posteriores normalmente se omiten y se ejecutan las acciones `post` aplicables.
+
+### 4.14. Jenkinsfile de referencia al finalizar la fase
+
+El siguiente código reúne los cambios realizados durante el laboratorio. El fichero `Jenkinsfile` versionado en el repositorio es la referencia de ejecución.
+
+```groovy
+// Jenkins CI/CD Playground - Declarative Pipeline
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        timeout(time: 10, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(
+            numToKeepStr: '10',
+            artifactNumToKeepStr: '5'
+        ))
+    }
+
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
+    tools {
+        maven 'Maven 3'
+    }
+
+    parameters {
+        choice(
+            name: 'DEPLOY_ENV',
+            choices: ['development', 'staging', 'production'],
+            description: 'Select the deployment environment'
+        )
+    }
+
+    environment {
+        APP_NAME = 'jenkins-ci-cd-playground'
+        APP_VERSION = "1.0.${env.BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Build Information') {
+            steps {
+                echo "Build number: ${env.BUILD_NUMBER}"
+                echo "Job name: ${env.JOB_NAME}"
+                echo "Git commit: ${env.GIT_COMMIT}"
+                echo "Workspace: ${env.WORKSPACE}"
+                echo "Node: ${env.NODE_NAME}"
+                echo "Build URL: ${env.BUILD_URL}"
+                echo "Application: ${env.APP_NAME}"
+                echo "Version: ${env.APP_VERSION}"
+                echo "Environment: ${params.DEPLOY_ENV}"
+            }
+        }
+
+        stage('Credentials Demo') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'demo-api-token', variable: 'API_TOKEN')
+                ]) {
+                    sh '''
+                        if [ -n "$API_TOKEN" ]; then
+                            echo "API token successfully loaded"
+                        else
+                            exit 1
+                        fi
+                    '''
+                }
+            }
+        }
+
+        stage('Compile') {
+            steps {
+                sh 'mvn clean compile'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+
+        stage('Quality Checks') {
+            failFast true
+            parallel {
+                stage('Code Quality') {
+                    steps {
+                        echo 'Checking code quality...'
+                        sh 'sleep 3'
+                    }
+                }
+                stage('Security Scan') {
+                    steps {
+                        echo 'Scanning security vulnerabilities...'
+                        sh 'sleep 3'
+                    }
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('Deploy to Staging') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'staging'
+                }
+            }
+            steps {
+                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
+            }
+        }
+
+        stage('Deploy to Production') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'production'
+                }
+            }
+            steps {
+                input message: 'Do you approve the production deployment?',
+                      ok: 'Deploy'
+                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
+            }
+        }
+    }
+
+    post {
+        always {
+            junit 'target/surefire-reports/*.xml'
+        }
+        success {
+            archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+        }
+    }
+}
+```
+
+### 4.15. Resultados y conceptos practicados
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pipeline as Code desde GitHub | ✅ SUCCESS |
+| Compilación, tests y empaquetado separados | ✅ SUCCESS |
+| Informes JUnit, artefactos y fingerprints | ✅ Comprobados |
+| Timestamps | ✅ Comprobados |
+| Timeout, exclusión de builds concurrentes y retención | ✅ Configurados; límites no forzados |
+| Variables de Jenkins y variables propias | ✅ Comprobadas |
+| Parámetros de ejecución | ✅ Selección de `staging` comprobada |
+| Ejecución condicional | ✅ Etapa ejecutada y omitida según el parámetro |
+| Aprobación manual de producción simulada | ✅ SUCCESS |
+| Ejecución paralela | ✅ Inicio simultáneo comprobado |
+| `failFast` y fallo intencionado | ✅ FAILURE observado; interrupción anticipada no confirmada en el log conservado |
+| Restauración después del fallo | ✅ SUCCESS |
+| Inyección y enmascaramiento de credenciales | ✅ Comprobados |
+| Automatización mediante `pollSCM` | ✅ Build iniciado por cambio en SCM |
 
 ## ⚠️ Consideraciones de seguridad y operación
 
 - Jenkins se ejecuta en un entorno de laboratorio local, con un único nodo integrado. En producción es recomendable separar controller y agentes de ejecución y limitar los ejecutores del controller.
-- No versionar contraseñas, tokens, claves privadas ni secretos. Para acceder a repositorios privados y otros servicios se utilizará el sistema de credenciales de Jenkins.
+- No versionar contraseñas, tokens, claves privadas ni secretos. Utilizar Jenkins Credentials y limitar su alcance y los permisos de acceso. El enmascaramiento de logs no garantiza que un secreto no pueda ser extraído por código no confiable.
 - El puerto de Jenkins se publica únicamente en `127.0.0.1`. En producción se debe configurar un acceso autenticado y protegido mediante HTTPS, junto con permisos adecuados.
 - El volumen persistente contiene información sensible y debe protegerse y respaldarse según las necesidades del entorno.
-- Las políticas de retención de builds y artefactos son importantes para evitar que el almacenamiento crezca indefinidamente; todavía no se han configurado en el laboratorio.
-- Los builds actuales se lanzan manualmente. No se ha configurado todavía el disparo automático desde GitHub, ni un pipeline de despliegue a producción.
+- Se han configurado políticas de retención (10 builds y artefactos de 5 builds), timeout y exclusión de ejecuciones concurrentes.
+- Los builds pueden lanzarse manualmente o mediante `pollSCM`. Los webhooks todavía no se han configurado.
+- Los análisis de calidad, seguridad y despliegues son simulados. La aprobación manual no sustituye los controles de acceso, la verificación de artefactos ni las estrategias de rollback.
+- La versión de build todavía es independiente de la versión Maven. En un flujo de entrega real conviene promover el mismo artefacto inmutable entre entornos, en lugar de recompilarlo para cada despliegue.
 
 ## 🗺️ Próximos pasos
 
-- [ ] Ejecutar el primer Declarative Pipeline desde GitHub.
-- [ ] Separar checkout, compilación, testing y empaquetado en etapas.
-- [ ] Publicar resultados JUnit y archivar artefactos desde el Jenkinsfile.
-- [ ] Gestionar acciones posteriores al build, fallos y notificaciones.
-- [ ] Configurar credenciales, variables de entorno y secretos.
-- [ ] Integrar SonarQube y Quality Gates.
-- [ ] Construir y publicar imágenes Docker.
-- [ ] Automatizar builds mediante webhooks y Multibranch Pipelines.
-- [ ] Practicar agents, ejecución paralela y políticas de retención.
+- [x] Ejecutar un Declarative Pipeline desde GitHub.
+- [x] Separar compilación, testing y empaquetado en etapas.
+- [x] Publicar resultados JUnit y archivar artefactos desde el Jenkinsfile.
+- [x] Configurar opciones, timeout, retención y exclusión de builds concurrentes.
+- [x] Practicar variables de entorno, parámetros, condiciones y aprobación manual.
+- [x] Ejecutar etapas en paralelo y configurar `failFast`.
+- [x] Gestionar secretos mediante Jenkins Credentials.
+- [x] Automatizar builds mediante `pollSCM`.
+- [ ] Integrar SonarQube, Quality Profiles, SonarScanner y Quality Gates.
+- [ ] Incorporar un análisis real de vulnerabilidades.
+- [ ] Mejorar la gestión de errores y las notificaciones.
+- [ ] Construir, etiquetar y publicar imágenes Docker.
+- [ ] Practicar webhooks, Multibranch Pipelines y agentes independientes.
 - [ ] Desplegar la aplicación, ejecutar smoke tests con Actuator y practicar rollback.
 - [ ] Explorar despliegues en Kubernetes mediante Helm.
 

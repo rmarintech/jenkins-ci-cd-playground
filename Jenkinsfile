@@ -107,6 +107,14 @@ pipeline {
             }
         }
 
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true // Espera el resultado del Quality Gate de SonarQube.Interrumpe el pipeline si no se supera el Quality Gate.
+                }
+            }
+        }
+
         stage('Package') {
             steps {
                 sh 'mvn package -DskipTests'

@@ -8,6 +8,23 @@ services:
       - jenkins_data:/var/jenkins_home
     restart: unless-stopped
 
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    restart: unless-stopped
+
 volumes:
   jenkins_data:
     name: jenkins-ci-cd-playground_jenkins_data
+
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

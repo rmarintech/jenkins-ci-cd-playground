@@ -48,6 +48,23 @@ pipeline {
                 }
             }
 
+        stage('Credentials Demo') {
+            steps {
+                withCredentials([ // withCredentials: recupera temporalmente la credencial.
+                    string(credentialsId: 'demo-api-token', // credentialsId: identifica la credencial almacenada en Jenkins.
+                           variable: 'API_TOKEN') // variable: nombre de la variable de entorno que contendrá el secreto.
+                ]) {
+                    sh '''
+                        if [ -n "$API_TOKEN" ]; then
+                            echo "API token successfully loaded"
+                        else
+                            exit 1
+                        fi
+                    '''
+                }
+            }
+        }
+
         stage('Compile') {
             steps {
                 sh 'mvn clean compile'

@@ -89,8 +89,12 @@ pipeline {
             parallel {
                 stage('Code Quality') {
                     steps {
-                        echo 'Checking code quality...'
-                        sh 'sleep 3'
+                       withSonarQubeEnv('SonarQube') {
+                                   sh '''
+                                       mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
+                                           -Dsonar.projectKey=jenkins-ci-cd-playground
+                                   '''
+                               }
                     }
                 }
 

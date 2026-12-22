@@ -14,6 +14,10 @@ pipeline {
         ))
     }
 
+    triggers {
+        pollSCM('H/2 * * * *') // Jenkins comprobará cada 2 mins si existen cambios en el repositorio
+    }
+
     tools {
         maven 'Maven 3'
     }

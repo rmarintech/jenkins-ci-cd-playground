@@ -1,3 +1,4 @@
+// Jenkins CI/CD Playground - Declarative Pipeline
 pipeline {
     agent any
 

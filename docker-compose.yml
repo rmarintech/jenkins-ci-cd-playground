@@ -1,11 +1,18 @@
 services:
   jenkins:
-    image: jenkins/jenkins:lts-jdk21
+    #image: jenkins/jenkins:lts-jdk21
+    build:
+      context: .
+      dockerfile: Dockerfile.jenkins
+    image: jenkins-playground:docker-cli
     container_name: jenkins
+    group_add:
+      - "0"
     ports:
       - "127.0.0.1:8083:8080"
     volumes:
       - jenkins_data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
   sonarqube:

@@ -121,6 +121,12 @@ pipeline {
             }
         }
 
+        stage('Build Docker Image') {
+            steps {
+                sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
+            }
+        }
+
         stage('Deploy to Staging') {
             when {
                 expression {

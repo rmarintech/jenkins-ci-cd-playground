@@ -127,6 +127,28 @@ pipeline {
             }
         }
 
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+                        docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+
+                        docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+
+                        docker logout ghcr.io
+                    '''
+                }
+            }
+        }
+
         stage('Deploy to Staging') {
             when {
                 expression {

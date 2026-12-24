@@ -454,7 +454,6 @@ pipeline {
                 echo " >>>>>>>>>>>>>>> STAGE: [Production Smoke Test] <<<<<<<<<<<<<<< "
                  script {
                     smokeTest('playground-production')
-                     error('Simulated production failure to verify refactored rollback')
                     env.PRODUCTION_ROLLBACK_REQUIRED = 'false'
                 }
             }

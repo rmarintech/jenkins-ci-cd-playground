@@ -344,6 +344,9 @@ pipeline {
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
                     smokeTest('playground-staging')
+
+                     error('Simulated failure to verify refactored rollback')
+
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }
 

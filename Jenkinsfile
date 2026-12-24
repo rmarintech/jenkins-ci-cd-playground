@@ -257,6 +257,39 @@ pipeline {
                       ok: 'Deploy'
 
                 echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+
+                    // set -x	Activa el trazado de comandos.
+                    // set +x	Desactiva el trazado de comandos.
+                    // trap     Registra un comando que se ejecutará cuando termine el shell, tanto si finaliza correctamente como si se produce un error ordinario.
+                    sh '''
+                        set +x
+
+                        DOCKER_CONFIG=$(mktemp -d)
+                        export DOCKER_CONFIG
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+                        docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+
+                        if docker container inspect playground-production >/dev/null 2>&1; then
+                            docker rm -f playground-production
+                        fi
+
+                        docker run -d \
+                            --name playground-production \
+                            -p 127.0.0.1:8086:8080 \
+                            "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                    '''
+                }
             }
         }
     }

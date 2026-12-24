@@ -258,6 +258,21 @@ pipeline {
 
                 echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
 
+                script {
+                    env.PREVIOUS_PRODUCTION_IMAGE = sh(
+                        script: '''
+                            CONTAINER_ID=$(docker container ls -aq --filter 'name=^/playground-production$')
+
+                            if [ -n "$CONTAINER_ID" ]; then
+                                docker inspect --format '{{.Image}}' "$CONTAINER_ID"
+                            fi
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    echo "Previous production image: ${env.PREVIOUS_PRODUCTION_IMAGE}"
+                }
+
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'ghcr-credentials',

@@ -235,7 +235,7 @@ pipeline {
                         --retry-connrefused \
                         --retry-delay 2 \
                         --max-time 5 \
-                        http://127.0.0.1:8080/actuator/health/invalidinvalidinvalidinvalidinvalidinvalidinvalid
+                        http://127.0.0.1:8080/actuator/health/readiness
                 '''
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {

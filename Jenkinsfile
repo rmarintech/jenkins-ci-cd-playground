@@ -198,16 +198,22 @@ pipeline {
 
                         docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
 
-                        if docker container inspect playground-staging >/dev/null 2>&1; then
-                            docker rm -f playground-staging
-                        fi
-
-                        docker run -d \
-                            --name playground-staging \
-                            -p 127.0.0.1:8085:8080 \
-                            "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                    '''
+                        '''
                 }
+                // Activamos el rollback únicamente después de descargar correctamente la imagen.
+                script {
+                    env.STAGING_ROLLBACK_REQUIRED = 'true'
+                }
+                sh '''
+                    if docker container inspect playground-staging >/dev/null 2>&1; then
+                        docker rm -f playground-staging
+                    fi
+
+                    docker run -d \
+                        --name playground-staging \
+                        -p 127.0.0.1:8085:8080 \
+                        "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                '''
             }
         }
 
@@ -231,6 +237,10 @@ pipeline {
                         --max-time 5 \
                         http://127.0.0.1:8080/actuator/health/readiness
                 '''
+                // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
+                script {
+                    env.STAGING_ROLLBACK_REQUIRED = 'false'
+                }
             }
         }
 
@@ -259,6 +269,36 @@ pipeline {
         success {
             archiveArtifacts artifacts: 'target/*.jar',
                              fingerprint: true
+        }
+
+        failure {
+            script {
+                if (env.STAGING_ROLLBACK_REQUIRED == 'true') {
+
+                    if (env.PREVIOUS_STAGING_IMAGE?.trim()) {
+
+                        echo "Rolling back to ${env.PREVIOUS_STAGING_IMAGE}"
+
+                        sh '''
+                            docker image inspect "$PREVIOUS_STAGING_IMAGE" >/dev/null
+
+                            if docker container inspect playground-staging >/dev/null 2>&1; then
+                                docker rm -f playground-staging
+                            fi
+
+                            docker run -d \
+                                --name playground-staging \
+                                -p 127.0.0.1:8085:8080 \
+                                "$PREVIOUS_STAGING_IMAGE"
+                        '''
+
+                        echo 'Previous staging container restored'
+
+                    } else {
+                        echo 'Rollback unavailable: no previous image'
+                    }
+                }
+            }
         }
     }
 }

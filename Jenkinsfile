@@ -164,6 +164,22 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Staging] <<<<<<<<<<<<<<< "
+
+                script {
+                    env.PREVIOUS_STAGING_IMAGE = sh(
+                        script: '''
+                            CONTAINER_ID=$(docker container ls -aq --filter 'name=^/playground-staging$')
+
+                            if [ -n "$CONTAINER_ID" ]; then
+                                docker inspect --format '{{.Image}}' "$CONTAINER_ID"
+                            fi
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
+                }
+
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'ghcr-credentials',

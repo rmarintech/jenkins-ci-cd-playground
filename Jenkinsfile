@@ -276,6 +276,33 @@ pipeline {
             }
         }
 
+        stage('Trivy Security Scan') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
+            steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Trivy Security Scan] <<<<<<<<<<<<<<< "
+                sh '''
+                    docker compose -p jenkins-ci-cd-playground run --rm --no-deps -T trivy image \
+                        --image-src docker \
+                        --scanners vuln \
+                        --format table \
+                        --exit-code 0 \
+                        "$APP_NAME:$APP_VERSION" > trivy-report.txt
+
+                    cat trivy-report.txt
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'trivy-report.txt',
+                                     fingerprint: true
+                }
+            }
+        }
+
         stage('Push Docker Image') {
             when {
                 expression {

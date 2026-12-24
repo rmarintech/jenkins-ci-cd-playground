@@ -64,6 +64,25 @@ void deployContainer(String containerName, String image, int port) {
         '''
     }
 }
+
+void smokeTest(String containerName) {
+    // Utilizamos el puerto 8080 porque el contenedor temporal comparte la red del contenedor de staging.
+    withEnv(["TARGET_CONTAINER=${containerName}"]) {
+        sh '''
+            docker run --rm \
+                --network "container:$TARGET_CONTAINER" \
+                curlimages/curl:8.24.0 \
+                --fail \
+                --retry 15 \
+                --retry-connrefused \
+                --retry-delay 2 \
+                --max-time 5 \
+                http://127.0.0.1:8080/actuator/health/readiness
+        '''
+    }
+}
+
+
 // Jenkins CI/CD Playground - Declarative Pipeline
 pipeline {
     agent any
@@ -303,22 +322,12 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Staging Smoke Test] <<<<<<<<<<<<<<< "
-                //Utilizamos el puerto 8080, no el 8085, porque el contenedor temporal comparte la red del contenedor de staging.
-                sh '''
-                    docker run --rm \
-                        --network container:playground-staging \
-                        curlimages/curl:8.24.0 \
-                        --fail \
-                        --retry 15 \
-                        --retry-connrefused \
-                        --retry-delay 2 \
-                        --max-time 5 \
-                        http://127.0.0.1:8080/actuator/health/readiness
-                '''
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
+                    smokeTest('playground-staging')
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }
+
                 script {
                     env.VALIDATED_STAGING_IMAGE = sh(
                         script: '''
@@ -424,18 +433,8 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Production Smoke Test] <<<<<<<<<<<<<<< "
-                sh '''
-                    docker run --rm \
-                        --network container:playground-production \
-                        curlimages/curl:8.24.0 \
-                        --fail \
-                        --retry 15 \
-                        --retry-connrefused \
-                        --retry-delay 2 \
-                        --max-time 5 \
-                        http://127.0.0.1:8080/actuator/health/readiness
-                '''
-                script {
+                 script {
+                    smokeTest('playground-production')
                     env.PRODUCTION_ROLLBACK_REQUIRED = 'false'
                 }
             }

@@ -28,6 +28,14 @@ services:
       - sonarqube_logs:/opt/sonarqube/logs
     restart: unless-stopped
 
+  trivy:
+    image: aquasec/trivy:0.77.0
+    profiles:
+      - tools
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - trivy_cache:/root/.cache/
+
 volumes:
   jenkins_data:
     name: jenkins-ci-cd-playground_jenkins_data
@@ -35,3 +43,4 @@ volumes:
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
+  trivy_cache:

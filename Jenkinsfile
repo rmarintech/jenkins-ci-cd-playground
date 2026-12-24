@@ -241,6 +241,33 @@ pipeline {
                 script {
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }
+                script {
+                    env.VALIDATED_STAGING_IMAGE = sh(
+                        script: '''
+                            IMAGE_ID=$(docker inspect --format '{{.Image}}' playground-staging)
+
+                            docker image inspect \
+                                --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+                                "$IMAGE_ID" |
+                                grep "^ghcr.io/rmarintech/$APP_NAME@sha256:"
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    if (env.VALIDATED_STAGING_IMAGE.readLines().size() != 1) {
+                        error('Expected exactly one GHCR image digest')
+                    }
+
+                    echo "Validated staging image: ${env.VALIDATED_STAGING_IMAGE}"
+
+                    writeFile(
+                        file: 'validated-staging-image.txt',
+                        text: env.VALIDATED_STAGING_IMAGE
+                    )
+                }
+
+                archiveArtifacts artifacts: 'validated-staging-image.txt',
+                                 fingerprint: true
             }
         }
 

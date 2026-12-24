@@ -11,6 +11,8 @@
 ![JaCoCo](https://img.shields.io/badge/JaCoCo-0.8.13-C71A36?style=flat-square)
 ![Coverage](https://img.shields.io/badge/Coverage-100%25-brightgreen?style=flat-square)
 ![Quality Gate](https://img.shields.io/badge/Quality%20Gate-Passed-brightgreen?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-CLI%20%2B%20Buildx-2496ED?style=flat-square&logo=docker&logoColor=white)
+![GHCR](https://img.shields.io/badge/GHCR-Private%20package-181717?style=flat-square&logo=github&logoColor=white)
 
 Proyecto práctico para profundizar en **integración continua y entrega continua (CI/CD)** mediante Jenkins, utilizando una aplicación Java desarrollada con Spring Boot como base para los ejercicios de compilación, testing, empaquetado y, en fases posteriores, despliegue automatizado.
 
@@ -18,7 +20,9 @@ El laboratorio se desarrolla de forma incremental. En la primera etapa se ha ins
 
 La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. La tercera etapa incorpora **SonarQube Community Build, SonarScanner for Maven y JaCoCo**, con un Quality Gate obligatorio antes del empaquetado. Se ha comprobado tanto el bloqueo del pipeline por cobertura insuficiente como su recuperación al alcanzar el **100 % de cobertura de líneas (5/5)**. La comprobación independiente de vulnerabilidades y los despliegues siguen siendo simulados.
 
-**Estado a 22/12/2026:** fases 1–5 completadas; último resultado comunicado: `SUCCESS`, Quality Gate superado y cobertura del 100 %. Los badges de cobertura y Quality Gate reflejan esta comprobación, no métricas dinámicas. Próximo objetivo: construir y publicar imágenes Docker de la aplicación y automatizar su despliegue.
+La cuarta etapa incorpora la contenerización de Spring Boot, una imagen personalizada de Jenkins con Docker CLI y Buildx, el acceso al Docker Engine de Docker Desktop y la construcción, etiquetado y publicación automática de imágenes en **GitHub Container Registry (GHCR)**. Se ha comprobado también la descarga autenticada del paquete privado.
+
+**Estado a 24/12/2026:** fases 1–5 completadas; fase 6 avanzada hasta la publicación y descarga de imágenes. Último pipeline comunicado: `SUCCESS`. Última cobertura comprobada: 100 %; Quality Gate superado. Los badges reflejan resultados comprobados, no métricas dinámicas. Próximo objetivo: desplegar una imagen publicada en `staging`, verificar su salud automáticamente y practicar rollback.
 
 ## 🛠️ Tecnologías
 
@@ -29,6 +33,10 @@ La segunda etapa traslada la configuración al repositorio mediante un **Declara
 | Spring Boot Actuator | Endpoint de salud para futuras comprobaciones de despliegue |
 | Jenkins LTS | Automatización de builds y CI/CD |
 | Docker Compose | Infraestructura local de Jenkins y SonarQube |
+| Docker Engine / Docker Desktop | Construcción y ejecución de contenedores |
+| Docker CLI y Buildx | Construcción y publicación de imágenes desde Jenkins |
+| Eclipse Temurin 21 JRE | Imagen base de ejecución de Spring Boot |
+| GitHub Container Registry (GHCR) | Almacenamiento y distribución de imágenes Docker privadas |
 | Maven 3.9.16 | Compilación, ejecución de tests y empaquetado |
 | JUnit 5 | Tests de la aplicación |
 | Maven Surefire | Ejecución de tests y generación de informes XML |
@@ -47,46 +55,53 @@ La segunda etapa traslada la configuración al repositorio mediante un **Declara
 | 3 | Freestyle Job, Maven, GitHub, JUnit y artefactos | ✅ Completada |
 | 4 | Declarative Pipeline, parámetros, paralelismo, credenciales y triggers | ✅ Completada |
 | 5 | SonarQube, Quality Profiles, Quality Gates y JaCoCo | ✅ Completada |
-| 6 | Imágenes Docker y despliegue real | ⏳ Pendiente |
+| 6 | Docker, versionado y publicación en GHCR | 🚧 Construcción, publicación y descarga completadas; despliegue pendiente |
 
 ## 🏗️ Arquitectura actual
 
 ```mermaid
 flowchart LR
-    DEV[Desarrollador] -->|Git push| GH[GitHub: rama main]
+    DEV[Desarrollador] -->|Git push| GH[GitHub: main]
     DEV -->|Build with Parameters| J
-    subgraph NET[Red Docker Compose]
-        subgraph D[Contenedor Jenkins]
-            J[Jenkins Controller] --> W[Workspace / nodo integrado]
-            W --> M[Maven: compile y test]
-            M --> R[JUnit XML]
-            M --> JC[JaCoCo XML]
-            JC --> SC[SonarScanner for Maven]
-            SC --> G[waitForQualityGate]
-            G -->|OK| P[Package: JAR]
-            G -->|ERROR| F[Pipeline interrumpido]
-            P --> A[Artefactos y fingerprints]
-            J --> C[Almacén de credenciales]
-            C -.-> SC
-            R --> J
+    subgraph HOST[Docker Desktop - motor compartido]
+        subgraph NET[Red Docker Compose]
+            subgraph D[Contenedor Jenkins personalizado]
+                J[Jenkins Controller] --> W[Workspace]
+                W --> M[Maven: compile y test]
+                M --> R[JUnit XML]
+                M --> JC[JaCoCo XML]
+                JC --> SC[SonarScanner for Maven]
+                SC --> G{Quality Gate}
+                G -->|OK| P[Package: JAR]
+                G -->|ERROR| F[Pipeline interrumpido]
+                P --> A[Artefactos y fingerprints]
+                P --> CLI[Docker CLI y Buildx]
+                J --> C[Almacén de credenciales]
+                C -.-> SC
+                C -.-> CLI
+                R --> J
+            end
+            SQ[SonarQube Community Build] --> DB[(H2 y volúmenes)]
+            SC -->|HTTP y token| SQ
+            SQ -->|Webhook| J
+            J -->|Consultar estado| SQ
         end
-        subgraph S[Contenedor SonarQube]
-            SQ[Análisis y Quality Gate]
-            SQ --> DB[(H2 y volúmenes persistentes)]
-        end
-        SC -->|HTTP y token| SQ
-        SQ -->|Webhook / resultado| J
-        J -->|Consultar estado de análisis| SQ
+        CLI -->|Socket Docker| ENG[Docker Engine]
+        ENG --> IMG[Imágenes locales versionadas]
+        ENG --> APP[Contenedor manual: 1.0.0]
+        J -.-> V[(jenkins_data)]
+        A -.-> V
     end
     J -->|pollSCM cada 2 min| GH
     GH -->|Checkout| W
-    J -.-> V[(Volumen jenkins_data)]
-    A -.-> V
+    IMG -->|Docker push autenticado| REG[GHCR: paquete privado]
+    REG -->|Docker pull autenticado| HOST
+    REG -.-> FUT[Despliegue automatizado pendiente]
 ```
 
 Jenkins descarga el código de la rama `main` y ejecuta Maven dentro del contenedor Linux. Los informes de tests y el JAR quedan asociados al build correspondiente. La configuración, los plugins, las herramientas, las credenciales y el historial de Jenkins se conservan en un volumen Docker.
 
-El Freestyle Job se ejecuta manualmente. El Declarative Pipeline admite tanto ejecuciones manuales parametrizadas como ejecuciones automáticas mediante `pollSCM`. No se han configurado webhooks de GitHub ni despliegues reales. Sí se ha configurado un webhook de SonarQube hacia Jenkins para comunicar el resultado del Quality Gate.
+El Freestyle Job se ejecuta manualmente. El Declarative Pipeline admite ejecuciones manuales parametrizadas y automáticas mediante `pollSCM`. El webhook interno de SonarQube comunica el resultado del Quality Gate. Jenkins utiliza el mismo Docker Engine que PowerShell y Docker Desktop mediante `/var/run/docker.sock`; las imágenes construidas se publican en GHCR. No hay webhook de GitHub ni despliegues reales desde Jenkins. El contenedor Spring Boot probado manualmente es independiente de los servicios de infraestructura de Compose.
 
 ## 💡 Conceptos fundamentales de Jenkins
 
@@ -143,7 +158,7 @@ mvn spring-boot:run
 | GET | <http://localhost:8080/api/hello> | `Hello Jenkins!` |
 | GET | <http://localhost:8080/actuator/health> | `{"status":"UP"}` |
 
-El endpoint de Actuator permitirá implementar más adelante smoke tests para verificar la salud de la aplicación después de un despliegue. Actualmente los despliegues desde Jenkins son simulados.
+El endpoint de Actuator se ha comprobado también en la aplicación ejecutada manualmente en Docker (puerto 8084). Los smoke tests automatizados y los despliegues desde Jenkins siguen pendientes.
 
 ### 3. Levantar Jenkins y SonarQube mediante Docker Compose
 
@@ -152,12 +167,18 @@ Configuración de referencia utilizada para el laboratorio (`docker-compose.yml`
 ```yaml
 services:
   jenkins:
-    image: jenkins/jenkins:lts-jdk21
+    build:
+      context: .
+      dockerfile: Dockerfile.jenkins
+    image: jenkins-playground:docker-cli
     container_name: jenkins
+    group_add:
+      - "0"
     ports:
       - "127.0.0.1:8083:8080"
     volumes:
       - jenkins_data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped
 
   sonarqube:
@@ -183,7 +204,10 @@ volumes:
 
 | Elemento | Función |
 | --- | --- |
-| `jenkins/jenkins:lts-jdk21` | Imagen LTS de Jenkins con Java 21. |
+| `jenkins-playground:docker-cli` | Imagen personalizada basada en `jenkins/jenkins:lts-jdk21`, con Docker CLI y Buildx. |
+| `Dockerfile.jenkins` | Receta de construcción de la imagen de Jenkins. |
+| `/var/run/docker.sock` | Socket del motor Docker compartido; concede acceso de alto privilegio. |
+| `group_add: "0"` | Grupo suplementario correspondiente al GID del socket observado en este equipo. |
 | `127.0.0.1:8083:8080` | Publica Jenkins en el puerto 8083 del equipo local sin exponerlo a toda la red. |
 | `/var/jenkins_home` | Directorio de datos de Jenkins dentro del contenedor. |
 | `jenkins_data` | Volumen persistente para jobs, usuarios, plugins, herramientas e historial. |
@@ -196,7 +220,7 @@ volumes:
 El nombre explícito del volumen corresponde al volumen comprobado durante el laboratorio. El fichero Compose definitivo del repositorio es la referencia para el arranque; este ejemplo documenta la configuración utilizada, no una inspección de la última revisión del fichero.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
@@ -562,7 +586,7 @@ environment {
 }
 ```
 
-`APP_VERSION` identifica cada ejecución mediante una versión derivada del número de build. Todavía no modifica la versión del `pom.xml` ni el nombre del JAR generado. Se utilizará más adelante para etiquetar imágenes Docker y facilitar la trazabilidad de los despliegues.
+`APP_VERSION` identifica cada ejecución mediante una versión derivada del número de build. Todavía no modifica la versión del `pom.xml` ni el nombre del JAR generado. Desde la fase 6 se utiliza para etiquetar imágenes Docker locales y publicadas en GHCR, facilitando la trazabilidad entre build, commit e imagen.
 
 ### 4.7. Pipelines parametrizados (`parameters`)
 
@@ -736,7 +760,7 @@ Procedimiento comprobado:
 
 Resultado confirmado: `Started by an SCM change`. Las consultas pueden revisarse desde **Polling Log**. Los builds automáticos utilizan `development` como valor predeterminado, por lo que no entran en las etapas de despliegue simulado.
 
-### 4.13. Flujo completo del pipeline actual (actualizado tras la fase 5)
+### 4.13. Flujo completo del pipeline actual (actualizado tras la publicación en GHCR)
 
 ```mermaid
 flowchart TD
@@ -754,7 +778,9 @@ flowchart TD
     QG -->|OK| P[Package]
     QG -->|ERROR| XQ[Pipeline interrumpido]
     XQ --> POST
-    P --> D{DEPLOY_ENV}
+    P --> BI[Build Docker Image]
+    BI --> PI[Push Docker Image - GHCR]
+    PI --> D{DEPLOY_ENV}
     D -->|development| F[Fin de etapas]
     D -->|staging| S[Deploy to Staging - simulado]
     D -->|production| A{Aprobación manual}
@@ -766,11 +792,11 @@ flowchart TD
     X --> POST
 ```
 
-Las dos ramas de `Quality Checks` deben terminar correctamente y el Quality Gate debe devolver `OK` para continuar a `Package`. Ante un fallo, las etapas posteriores normalmente se omiten y se ejecutan las acciones `post` aplicables.
+Las dos ramas de `Quality Checks` deben terminar correctamente y el Quality Gate debe devolver `OK` para continuar a `Package`, construir la imagen y publicarla en GHCR. Estas dos últimas etapas se ejecutan para todos los valores de `DEPLOY_ENV`, incluido `development` en los builds automáticos. Ante un fallo, las etapas posteriores normalmente se omiten y se ejecutan las acciones `post` aplicables.
 
-### 4.14. Jenkinsfile de referencia (actualizado tras la fase 5)
+### 4.14. Jenkinsfile de referencia (actualizado hasta la publicación en GHCR)
 
-El siguiente código reúne los cambios realizados hasta completar la fase 5, con indentación normalizada. El fichero `Jenkinsfile` versionado en el repositorio es la referencia de ejecución.
+El siguiente código reúne los cambios realizados hasta publicar imágenes en GHCR, con indentación normalizada. El fichero `Jenkinsfile` versionado en el repositorio es la referencia de ejecución. La mejora opcional `set +x` se explica en la fase 6; no se ha confirmado si se añadió al fichero real.
 
 ```groovy
 // Jenkins CI/CD Playground - Declarative Pipeline
@@ -884,6 +910,31 @@ pipeline {
         stage('Package') {
             steps {
                 sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
+            }
+        }
+
+        stage('Push Docker Image') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                        docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        docker logout ghcr.io
+                    '''
+                }
             }
         }
 
@@ -1257,21 +1308,298 @@ Al pulsar el número de reglas activas se accede al catálogo, con descripción,
 | Escaneo independiente de dependencias vulnerables | ⏳ Simulado, pendiente de integrar |
 | Despliegue real | ⏳ Pendiente |
 
-## 🐳 Fase 6 — Docker y entrega continua (pendiente)
+## 🐳 Fase 6 — Docker, versionado y publicación en GHCR
 
-La siguiente fase comenzará con un `Dockerfile` para ejecutar el JAR generado por Maven. Aún no se ha confirmado su creación ni la construcción de la imagen de la aplicación. La infraestructura Docker Compose de Jenkins y SonarQube ya está operativa; no debe confundirse con la contenerización y el despliegue de la aplicación.
+En esta fase se ha transformado el JAR en una imagen Docker ejecutable, preparado Jenkins para construir imágenes usando Docker Desktop y automatizado su publicación en un registry remoto. El paquete privado de GHCR y su descarga autenticada se han comprobado. El despliegue desde Jenkins sigue siendo simulado.
 
-| Fase | Objetivo | Estado |
+### 6.1. Dockerfile de la aplicación
+
+En la raíz del repositorio se creó `Dockerfile`:
+
+```dockerfile
+# Imagen base con Java 21 JRE
+FROM eclipse-temurin:21-jre
+
+# Directorio de trabajo dentro del contenedor
+WORKDIR /app
+
+# Copiar el JAR generado por Maven
+COPY target/*.jar app.jar
+
+EXPOSE 8080
+
+# Ejecutar sin privilegios de root
+USER 10001
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+| Instrucción | Finalidad |
+| --- | --- |
+| `FROM` | Imagen base con Java 21 JRE, suficiente para ejecutar el JAR. |
+| `WORKDIR` | Directorio de trabajo `/app`. |
+| `COPY` | Copia el JAR ya empaquetado por Maven desde el contexto de construcción. |
+| `EXPOSE` | Documenta el puerto 8080; no lo publica en el host. |
+| `USER` | Ejecuta el proceso con UID 10001, no como root. |
+| `ENTRYPOINT` | Ejecuta la aplicación Spring Boot. |
+
+No se necesita compilar dentro de la imagen: Maven ya genera el artefacto antes de `docker build`. Los comentarios en Dockerfile empiezan con `#` en una línea propia. El patrón `target/*.jar` presupone un único JAR ejecutable coincidente.
+
+### 6.2. Construcción y ejecución manual
+
+Desde la raíz del proyecto:
+
+```bash
+mvn clean package
+docker build -t jenkins-ci-cd-playground:1.0.0 .
+docker images jenkins-ci-cd-playground
+```
+
+El punto indica el contexto de construcción. `-t` asigna nombre y etiqueta. La salida `unpacking to docker.io/library/jenkins-ci-cd-playground:1.0.0` identifica una imagen local con nombre normalizado: no implica que se haya publicado en Docker Hub.
+
+```bash
+docker run -d --name jenkins-playground-app -p 127.0.0.1:8084:8080 jenkins-ci-cd-playground:1.0.0
+docker logs -f jenkins-playground-app
+```
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| GET <http://localhost:8084/api/hello> | `Hello Jenkins!` |
+| GET <http://localhost:8084/actuator/health> | `{"groups":["liveness","readiness"],"status":"UP"}` |
+
+Se comprobó que la aplicación se ejecuta de forma independiente, sin Maven ni JDK dentro del contenedor. Estas comprobaciones fueron manuales; aún no son smoke tests del pipeline. El servicio de aplicación no se añadió al Compose de infraestructura.
+
+### 6.3. Imagen personalizada de Jenkins
+
+El contenedor Jenkins original no estaba preparado para ejecutar comandos Docker. Se creó `Dockerfile.jenkins` para añadir el cliente Docker y Buildx a la imagen oficial:
+
+```dockerfile
+FROM jenkins/jenkins:lts-jdk21
+
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
+
+COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
+```
+
+| Fichero | Responsabilidad |
+| --- | --- |
+| `Dockerfile` | Construir la imagen de la aplicación Spring Boot. |
+| `Dockerfile.jenkins` | Construir la imagen del controller Jenkins con Docker CLI y Buildx. |
+| `docker-compose.yml` | Definir los servicios de infraestructura, sus volúmenes, puertos y permisos. |
+| `Jenkinsfile` | Orquestar CI, análisis, construcción y publicación de la aplicación. |
+
+Se modificó el servicio `jenkins` de Compose para usar `build.context: .`, `build.dockerfile: Dockerfile.jenkins` e `image: jenkins-playground:docker-cli`, conservando el servicio SonarQube y los volúmenes existentes. La configuración completa de Compose se muestra en **Puesta en marcha**.
+
+```bash
+docker compose build jenkins
+```
+
+Resultado observado: `unpacking to docker.io/library/jenkins-playground:docker-cli`. Construir la nueva imagen no recrea el contenedor existente. Los plugins, jobs, credenciales, herramientas e historial se conservan en `jenkins_data`, no en la capa de imagen.
+
+### 6.4. Docker CLI, Engine y socket: Docker outside of Docker
+
+| Componente | Responsabilidad |
+| --- | --- |
+| Docker CLI | Cliente que envía instrucciones al motor. |
+| Docker Buildx | Cliente de construcción basado en BuildKit. |
+| Docker Engine | Construye imágenes y administra contenedores, redes y volúmenes. |
+| Docker socket | Canal de comunicación con el motor, `/var/run/docker.sock`. |
+
+Se reutiliza el motor existente de Docker Desktop en lugar de ejecutar un segundo daemon dentro de Jenkins. Este patrón se conoce como **Docker outside of Docker (DooD)**, a diferencia de Docker in Docker (DinD).
+
+```mermaid
+flowchart TD
+    PS[PowerShell / Docker Desktop] --> E[Docker Engine compartido]
+    subgraph J[Contenedor Jenkins]
+        P[Jenkinsfile: docker build] --> C[Docker CLI y Buildx]
+    end
+    C --> S[/var/run/docker.sock/]
+    S --> E
+    E --> I[Almacén común de imágenes]
+    E --> R[Contenedores en ejecución]
+```
+
+Antes de recrear Jenkins se consultó el GID del socket con un contenedor temporal:
+
+```powershell
+docker compose run --rm --no-deps -v /var/run/docker.sock:/var/run/docker.sock --entrypoint stat jenkins -c '%g' /var/run/docker.sock
+```
+
+Resultado observado: `0`. Se añadió el grupo suplementario `"0"` y el montaje del socket al servicio Jenkins:
+
+```yaml
+group_add:
+  - "0"
+volumes:
+  - jenkins_data:/var/jenkins_home
+  - /var/run/docker.sock:/var/run/docker.sock
+```
+
+El usuario del contenedor continúa siendo el definido por la imagen Jenkins; no se configura `user: root`. El GID es específico del entorno y debe comprobarse en otras instalaciones. Se recreó únicamente Jenkins conservando el volumen:
+
+```bash
+docker compose up -d --no-deps jenkins
+docker exec jenkins id
+docker exec jenkins docker version
+```
+
+Las secciones `Client` y `Server` de `docker version` permiten verificar la comunicación con el motor. No se conserva su salida exacta; la posterior construcción desde el pipeline confirma el acceso efectivo. Al recrear Jenkins, comprobar su IP y actualizar **Allowed addresses** de SonarQube si cambia. El éxito de builds posteriores confirma que el control de calidad sigue funcionando, aunque no se ha registrado nuevamente la IP ni una entrega HTTP del webhook.
+
+> [!WARNING]
+> Montar el socket concede acceso de muy alto privilegio al Docker Engine. Mantener el UID de Jenkins distinto de root no elimina este riesgo. Esta configuración está pensada para un laboratorio local con código confiable; en producción se recomienda aislar los agentes de construcción y limitar su acceso al motor.
+
+### 6.5. Construcción automática y versionado
+
+Después de `Package` se incorporó la etapa:
+
+```groovy
+stage('Build Docker Image') {
+    steps {
+        sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
+    }
+}
+```
+
+Se reutilizan las variables `APP_NAME = 'jenkins-ci-cd-playground'` y `APP_VERSION = "1.0.${env.BUILD_NUMBER}"`. Para el build #32 se genera `jenkins-ci-cd-playground:1.0.32`. La versión del JAR Maven no cambia. El Quality Gate se ejecuta antes del empaquetado, por lo que un fallo de calidad impide alcanzar la construcción de la imagen.
+
+Resultados observados desde PowerShell:
+
+| Imagen | ID observado | Origen |
 | --- | --- | --- |
-| 6.1 | Crear Dockerfile de la aplicación | ⏳ Pendiente de confirmar |
-| 6.2 | Construir y comprobar la imagen localmente | ⏳ Pendiente |
-| 6.3 | Configurar el acceso a Docker desde Jenkins | ⏳ Pendiente |
-| 6.4 | Automatizar la construcción de imágenes | ⏳ Pendiente |
-| 6.5 | Versionar imágenes mediante `APP_VERSION` | ⏳ Pendiente |
-| 6.6 | Publicar imágenes en un Container Registry | ⏳ Pendiente |
-| 6.7 | Automatizar el despliegue | ⏳ Pendiente |
-| 6.8 | Smoke tests con Spring Boot Actuator | ⏳ Pendiente |
-| 6.9 | Rollback a una versión anterior | ⏳ Pendiente |
+| `jenkins-ci-cd-playground:1.0.0` | `895af7a8e992` | Construcción manual, en uso por el contenedor de prueba. |
+| `jenkins-ci-cd-playground:1.0.32` | `2eaa94f5ec17` | Construcción automática, build #32. |
+| `jenkins-ci-cd-playground:1.0.33` | No registrado | Construcción automática, build #33, visible en Docker Desktop. |
+
+### 6.6. Diferencia entre imagen, contenedor y Compose
+
+Una imagen es la plantilla de ejecución; un contenedor es una instancia creada a partir de ella. `docker build` genera una imagen, pero no inicia ni actualiza contenedores. El contenedor `jenkins-playground-app` sigue utilizando `1.0.0` aunque existan `1.0.32` y `1.0.33`.
+
+| Operación | Construye imagen | Arranca contenedor |
+| --- | --- | --- |
+| `docker build` | Sí | No |
+| `docker run` | No (puede descargarla si falta) | Sí |
+| `docker compose up --build` | Para servicios con `build` | Sí |
+| Etapa `Build Docker Image` de Jenkins | Sí | No |
+
+En Docker Desktop, **Images** muestra las imágenes disponibles y **Containers** los contenedores creados y la imagen que utilizan. El Compose actual define Jenkins y SonarQube, no Spring Boot; por tanto, un `docker compose up` no despliega la aplicación. El motor y el almacén de imágenes son compartidos entre Jenkins y Windows.
+
+### 6.7. GitHub Container Registry (GHCR) y autenticación
+
+GHCR permite distribuir la imagen sin compartir el código fuente ni recompilar en el destino. Se utiliza el namespace `ghcr.io/rmarintech/jenkins-ci-cd-playground`.
+
+Se generó un **personal access token (classic)** de GitHub con permiso `write:packages` (nombre propuesto `jenkins-ghcr-token`, expiración propuesta de 90 días). No se requiere `delete:packages` para publicar. No se registra el valor del token ni se confirma su fecha exacta de expiración.
+
+En **Manage Jenkins → Credentials → System → Global credentials (unrestricted) → Add Credentials** se creó:
+
+| Campo | Valor |
+| --- | --- |
+| Kind | Username with password |
+| Scope | Global |
+| Username | `rmarintech` |
+| Password | PAT de GitHub, no versionado |
+| ID | `ghcr-credentials` |
+| Description | GitHub Container Registry credentials |
+
+Credenciales utilizadas por el pipeline:
+
+| ID | Tipo | Uso |
+| --- | --- | --- |
+| `demo-api-token` | Secret text | Demostración de inyección de secretos. |
+| `sonarqube-token` | Secret text | Autenticación del análisis SonarQube. |
+| `ghcr-credentials` | Username with password | Autenticación y publicación Docker en GHCR. |
+
+### 6.8. Publicación automática desde el Jenkinsfile
+
+Después de `Build Docker Image` y antes de las etapas de despliegue se añadió `Push Docker Image`:
+
+```groovy
+stage('Push Docker Image') {
+    steps {
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'ghcr-credentials',
+                usernameVariable: 'GHCR_USER',
+                passwordVariable: 'GHCR_TOKEN'
+            )
+        ]) {
+            sh '''
+                echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                docker logout ghcr.io
+            '''
+        }
+    }
+}
+```
+
+| Comando | Función |
+| --- | --- |
+| `docker login` | Autenticar el cliente ante GHCR. |
+| `docker tag` | Añadir una referencia con registry, namespace, nombre y versión; no reconstruye ni copia las capas. |
+| `docker push` | Publicar la imagen y sus capas en el registry remoto. |
+| `docker logout` | Retirar la autenticación local del cliente para ese registry. |
+
+`usernamePassword` inyecta ambas variables dentro de `withCredentials`. Las comillas simples triples del script Groovy evitan la interpolación de Groovy; el shell expande `"$GHCR_TOKEN"`. En shell, `'$GHCR_TOKEN'` se imprime literalmente, mientras que `"$GHCR_TOKEN"` se expande. El pipe entrega el token a `docker login --password-stdin` sin mostrarlo deliberadamente ni pasarlo como argumento. Jenkins intenta enmascarar secretos en los logs, pero no garantiza su protección absoluta.
+
+Como mejora de seguridad se propuso desactivar el trazado del shell durante la autenticación (no se ha confirmado su incorporación al Jenkinsfile):
+
+```sh
+set +x
+printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+set -x
+```
+
+Queda pendiente garantizar la limpieza incluso si falla `docker push` (por ejemplo, con un `trap` de shell o un bloque `finally`) y aislar `DOCKER_CONFIG` por ejecución. Un `logout` al final del script solo se alcanza si las instrucciones anteriores no lo interrumpen. Para despliegues, preferir una credencial de lectura independiente de la de publicación.
+
+```mermaid
+sequenceDiagram
+    participant J as Jenkins
+    participant D as Docker Engine
+    participant G as GHCR privado
+    J->>D: docker build (APP_NAME:APP_VERSION)
+    J->>G: docker login con PAT
+    J->>D: docker tag con referencia GHCR
+    J->>G: docker push de la imagen
+    G-->>J: Confirmación de publicación
+    J->>J: docker logout
+```
+
+El pipeline terminó con `Finished: SUCCESS` y se confirmó la presencia del paquete [jenkins-ci-cd-playground en GitHub Packages](https://github.com/users/rmarintech/packages/container/package/jenkins-ci-cd-playground), con visibilidad **Private**. La visibilidad del repositorio Git (público) es independiente de la del paquete. No se ha registrado el tag o digest exacto del primer push exitoso; los tags `1.0.32` y `1.0.33` se verificaron como imágenes locales.
+
+### 6.9. Verificación de descarga autenticada
+
+Desde PowerShell se realizó la prueba de autenticación y descarga:
+
+```powershell
+docker login ghcr.io -u rmarintech
+# Introducir el PAT cuando se solicite la contraseña.
+# Sustituir 1.0.X por una etiqueta publicada en GitHub Packages.
+docker pull ghcr.io/rmarintech/jenkins-ci-cd-playground:1.0.X
+docker logout ghcr.io
+```
+
+La prueba se confirmó como completada el 24/12/2026. No se conserva la salida detallada ni la etiqueta descargada. Al utilizar el mismo motor local, Docker puede reutilizar capas ya presentes; no se ha realizado una prueba de descarga en un segundo servidor limpio. Tampoco se ha ejecutado todavía un contenedor desplegado desde la imagen remota mediante el pipeline.
+
+### 6.10. Estado y siguientes objetivos
+
+| Comprobación | Estado |
+| --- | --- |
+| Dockerfile de Spring Boot y JAR ejecutable | ✅ Completado |
+| Imagen manual `1.0.0` y contenedor local | ✅ Comprobados |
+| Endpoint REST y Actuator en Docker | ✅ Comprobados manualmente |
+| Dockerfile.jenkins con CLI y Buildx | ✅ Completado |
+| Docker Compose, socket y GID | ✅ Configurados; construcción desde Jenkins confirmada |
+| Construcción automática y tags `1.0.32`, `1.0.33` | ✅ Comprobados |
+| Credencial GHCR y push desde Jenkins | ✅ SUCCESS |
+| Paquete GHCR privado | ✅ Confirmado |
+| Descarga autenticada | ✅ Confirmada por el usuario |
+| Despliegue real en staging y producción | ⏳ Pendiente; actualmente `echo` |
+| Smoke tests automáticos y rollback | ⏳ Pendientes |
+| Escaneo independiente de vulnerabilidades | ⏳ Simulado |
+| Limpieza robusta de autenticación y retención de imágenes | ⏳ Pendientes |
+
+El flujo de integración, validación y publicación de artefactos es real. La siguiente fase de entrega consistirá en desplegar una imagen ya publicada, comprobar Actuator automáticamente y disponer de un procedimiento de rollback. La publicación no sustituye un despliegue: el contenedor anterior no cambia al construir o subir una nueva versión.
 
 
 ## ⚠️ Consideraciones de seguridad y operación
@@ -1283,7 +1611,10 @@ La siguiente fase comenzará con un `Dockerfile` para ejecutar el JAR generado p
 - Se han configurado políticas de retención (10 builds y artefactos de 5 builds), timeout y exclusión de ejecuciones concurrentes.
 - Los builds pueden lanzarse manualmente o mediante `pollSCM`. No hay webhook de GitHub; el webhook interno de SonarQube sí está configurado. Mantener la validación de URLs habilitada y permitir únicamente la IP privada necesaria de Jenkins.
 - El análisis de calidad y el bloqueo por Quality Gate son reales. La rama de análisis independiente de vulnerabilidades y los despliegues son simulados. La aprobación manual no sustituye los controles de acceso, la verificación de artefactos ni las estrategias de rollback.
-- La versión de build todavía es independiente de la versión Maven. En un flujo de entrega real conviene promover el mismo artefacto inmutable entre entornos, en lugar de recompilarlo para cada despliegue.
+- La versión de build es independiente de la versión Maven y se utiliza como tag Docker. En un flujo de entrega real conviene promover la misma imagen, preferiblemente identificada por digest, entre entornos, en lugar de recompilarla.
+- El acceso al socket Docker otorga un control equivalente al del administrador del motor. El GID `0` observado es específico del laboratorio; no es una configuración portátil ni de mínimo privilegio. En producción, utilizar agentes de construcción aislados y credenciales de alcance reducido.
+- El paquete GHCR es privado. Proteger y renovar el PAT de publicación; para despliegues usar una credencial de solo lectura cuando sea posible. No imprimir tokens, desactivar el trazado durante el login y garantizar la limpieza de la autenticación incluso si falla el push.
+- `buildDiscarder` no elimina imágenes Docker locales ni versiones de GHCR. Definir políticas independientes de retención sin eliminar imágenes necesarias para rollback. Las etiquetas de imágenes base son mutables; fijar versiones o digests cuando se requiera reproducibilidad.
 
 ## 🗺️ Próximos pasos
 
@@ -1298,12 +1629,17 @@ La siguiente fase comenzará con un `Dockerfile` para ejecutar el JAR generado p
 - [x] Integrar SonarQube, Quality Profiles, SonarScanner y Quality Gates.
 - [x] Configurar el webhook interno y comprobar el rechazo de un Quality Gate.
 - [x] Generar cobertura con JaCoCo y recuperar el Quality Gate con 100 % de cobertura.
-- [ ] Crear el Dockerfile de la aplicación y comprobar la imagen localmente.
+- [x] Crear el Dockerfile de la aplicación, construir y ejecutar la imagen localmente y comprobar Actuator.
 - [ ] Incorporar un análisis real de vulnerabilidades.
 - [ ] Mejorar la gestión de errores y las notificaciones.
-- [ ] Habilitar Docker en Jenkins y automatizar la construcción, etiquetado y publicación de imágenes en un Container Registry.
+- [x] Personalizar Jenkins con Docker CLI y Buildx y habilitar acceso al Docker Engine.
+- [x] Automatizar la construcción y el versionado de imágenes mediante `APP_VERSION`.
+- [x] Publicar imágenes en GHCR privado y comprobar su descarga autenticada.
+- [ ] Garantizar logout y limpieza de credenciales incluso en caso de fallo; gestionar retención de imágenes.
 - [ ] Practicar webhooks de GitHub, Multibranch Pipelines y agentes independientes.
-- [ ] Desplegar la aplicación, ejecutar smoke tests con Actuator y practicar rollback.
+- [ ] Automatizar el despliegue real en `staging` utilizando la imagen publicada.
+- [ ] Ejecutar smoke tests con Actuator desde el pipeline y practicar rollback.
+- [ ] Promover la misma imagen a producción con aprobación manual.
 - [ ] Explorar despliegues en Kubernetes mediante Helm.
 
 ## 👨‍💻 Autor

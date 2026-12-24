@@ -82,6 +82,25 @@ void smokeTest(String containerName) {
     }
 }
 
+void rollback(String containerName, String previousImage, int port) {
+    if (!previousImage?.trim()) {
+        echo "Rollback unavailable for ${containerName}: no previous image"
+        return
+    }
+
+    echo "Rolling back ${containerName} to ${previousImage}"
+
+    withEnv(["PREVIOUS_IMAGE=${previousImage}"]) {
+        sh '''
+            docker image inspect "$PREVIOUS_IMAGE" >/dev/null
+        '''
+    }
+
+    deployContainer(containerName, previousImage, port)
+
+    echo "Previous container ${containerName} restored"
+}
+
 
 // Jenkins CI/CD Playground - Declarative Pipeline
 pipeline {
@@ -461,49 +480,23 @@ pipeline {
         }
 
         failure {
-            script {
-                if (env.STAGING_ROLLBACK_REQUIRED == 'true') {
-                    if (env.PREVIOUS_STAGING_IMAGE?.trim()) {
-                        echo "Rolling back to ${env.PREVIOUS_STAGING_IMAGE}"
-                        sh '''
-                            docker image inspect "$PREVIOUS_STAGING_IMAGE" >/dev/null
+             script {
+                    if (env.STAGING_ROLLBACK_REQUIRED == 'true') {
+                        rollback(
+                            'playground-staging',
+                            env.PREVIOUS_STAGING_IMAGE,
+                            8085
+                        )
+                    }
 
-                            if docker container inspect playground-staging >/dev/null 2>&1; then
-                                docker rm -f playground-staging
-                            fi
-
-                            docker run -d \
-                                --name playground-staging \
-                                -p 127.0.0.1:8085:8080 \
-                                "$PREVIOUS_STAGING_IMAGE"
-                        '''
-                        echo 'Previous staging container restored'
-                    } else {
-                        echo 'Rollback unavailable: no previous image'
+                    if (env.PRODUCTION_ROLLBACK_REQUIRED == 'true') {
+                        rollback(
+                            'playground-production',
+                            env.PREVIOUS_PRODUCTION_IMAGE,
+                            8086
+                        )
                     }
                 }
-
-                if (env.PRODUCTION_ROLLBACK_REQUIRED == 'true') {
-                    if (env.PREVIOUS_PRODUCTION_IMAGE?.trim()) {
-                        echo "Rolling back production to ${env.PREVIOUS_PRODUCTION_IMAGE}"
-                        sh '''
-                            docker image inspect "$PREVIOUS_PRODUCTION_IMAGE" >/dev/null
-
-                            if docker container inspect playground-production >/dev/null 2>&1; then
-                                docker rm -f playground-production
-                            fi
-
-                            docker run -d \
-                                --name playground-production \
-                                -p 127.0.0.1:8086:8080 \
-                                "$PREVIOUS_PRODUCTION_IMAGE"
-                        '''
-                        echo 'Previous production container restored'
-                    } else {
-                        echo 'Production rollback unavailable: no previous image'
-                    }
-                }
-            }
         }
     }
 }

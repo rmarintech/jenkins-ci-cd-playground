@@ -40,6 +40,7 @@ pipeline {
 
         stage('Build Information') {
                 steps {
+                    echo " >>>>>>>>>>>>>>> STAGE: [Build Information] <<<<<<<<<<<<<<< "
                     echo "Build number: ${env.BUILD_NUMBER}"
                     echo "Job name: ${env.JOB_NAME}"
                     echo "Git commit: ${env.GIT_COMMIT}"
@@ -55,6 +56,7 @@ pipeline {
 
         stage('Credentials Demo') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Credentials Demo] <<<<<<<<<<<<<<< "
                 withCredentials([ // withCredentials: recupera temporalmente la credencial.
                     string(credentialsId: 'demo-api-token', // credentialsId: identifica la credencial almacenada en Jenkins.
                            variable: 'API_TOKEN') // variable: nombre de la variable de entorno que contendrá el secreto.
@@ -72,12 +74,14 @@ pipeline {
 
         stage('Compile') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Compile] <<<<<<<<<<<<<<< "
                 sh 'mvn clean compile'
             }
         }
 
         stage('Test') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Build test] <<<<<<<<<<<<<<< "
                 sh 'mvn test'
             }
         }
@@ -89,6 +93,7 @@ pipeline {
             parallel {
                 stage('Code Quality') {
                     steps {
+                        echo " >>>>>>>>>>>>>>> STAGE: [Code Quality] <<<<<<<<<<<<<<< "
                        withSonarQubeEnv('SonarQube') {
                                    sh '''
                                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
@@ -100,6 +105,7 @@ pipeline {
 
                 stage('Security Scan') {
                     steps {
+                        echo " >>>>>>>>>>>>>>> STAGE: [Security Scan] <<<<<<<<<<<<<<< "
                         echo 'Scanning security vulnerabilities...'
                         sh 'sleep 3'
                     }
@@ -109,6 +115,7 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Quality Gate] <<<<<<<<<<<<<<< "
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true // Espera el resultado del Quality Gate de SonarQube.Interrumpe el pipeline si no se supera el Quality Gate.
                 }
@@ -117,18 +124,21 @@ pipeline {
 
         stage('Package') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Package] <<<<<<<<<<<<<<< "
                 sh 'mvn package -DskipTests'
             }
         }
 
         stage('Build Docker Image') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Build Docker Image] <<<<<<<<<<<<<<< "
                 sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
             }
         }
 
         stage('Push Docker Image') {
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Push Docker Image] <<<<<<<<<<<<<<< "
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'ghcr-credentials',
@@ -153,35 +163,59 @@ pipeline {
                 }
             }
             steps {
-                    withCredentials([
-                        usernamePassword(
-                            credentialsId: 'ghcr-credentials',
-                            usernameVariable: 'GHCR_USER',
-                            passwordVariable: 'GHCR_TOKEN'
-                        )
-                    ]) {
-                        sh '''
-                            set +x
+                echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Staging] <<<<<<<<<<<<<<< "
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'ghcr-credentials',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
 
-                            DOCKER_CONFIG=$(mktemp -d)
-                            export DOCKER_CONFIG
-                            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+                        DOCKER_CONFIG=$(mktemp -d)
+                        export DOCKER_CONFIG
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-                            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
-                            docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
 
-                            if docker container inspect playground-staging >/dev/null 2>&1; then
-                                docker rm -f playground-staging
-                            fi
+                        if docker container inspect playground-staging >/dev/null 2>&1; then
+                            docker rm -f playground-staging
+                        fi
 
-                            docker run -d \
-                                --name playground-staging \
-                                -p 127.0.0.1:8085:8080 \
-                                "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                        '''
-                    }
+                        docker run -d \
+                            --name playground-staging \
+                            -p 127.0.0.1:8085:8080 \
+                            "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                    '''
                 }
+            }
+        }
+
+        stage('Staging Smoke Test') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'staging'
+                }
+            }
+            steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Staging Smoke Test] <<<<<<<<<<<<<<< "
+                //Utilizamos el puerto 8080, no el 8085, porque el contenedor temporal comparte la red del contenedor de staging.
+                sh '''
+                    docker run --rm \
+                        --network container:playground-staging \
+                        curlimages/curl:8.24.0 \
+                        --fail \
+                        --retry 15 \
+                        --retry-connrefused \
+                        --retry-delay 2 \
+                        --max-time 5 \
+                        http://127.0.0.1:8080/actuator/health/readiness
+                '''
+            }
         }
 
         stage('Deploy to Production') {
@@ -191,6 +225,8 @@ pipeline {
                 }
             }
             steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Production] <<<<<<<<<<<<<<< "
+
                 input message: 'Do you approve the production deployment?',
                       ok: 'Deploy'
 

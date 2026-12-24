@@ -138,11 +138,8 @@ pipeline {
                 ]) {
                     sh '''
                         echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-
                         docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-
                         docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-
                         docker logout ghcr.io
                     '''
                 }
@@ -156,8 +153,35 @@ pipeline {
                 }
             }
             steps {
-                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
-            }
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'ghcr-credentials',
+                            usernameVariable: 'GHCR_USER',
+                            passwordVariable: 'GHCR_TOKEN'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+
+                            DOCKER_CONFIG=$(mktemp -d)
+                            export DOCKER_CONFIG
+                            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+                            docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+
+                            if docker container inspect playground-staging >/dev/null 2>&1; then
+                                docker rm -f playground-staging
+                            fi
+
+                            docker run -d \
+                                --name playground-staging \
+                                -p 127.0.0.1:8085:8080 \
+                                "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        '''
+                    }
+                }
         }
 
         stage('Deploy to Production') {

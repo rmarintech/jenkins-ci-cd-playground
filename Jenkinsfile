@@ -1,7 +1,4 @@
-// Jenkins CI/CD Playground - Declarative Pipeline
-
 String getPreviousImage(String containerName) {
-
     String imageId = ''
 
     // withEnv Permite definir variables de entorno temporalmente dentro de un bloque de Jenkins.
@@ -22,7 +19,6 @@ String getPreviousImage(String containerName) {
 }
 
 void pullImage(String image) {
-
     withEnv(["TARGET_IMAGE=${image}"]) {
 
         withCredentials([
@@ -50,6 +46,25 @@ void pullImage(String image) {
     }
 }
 
+void deployContainer(String containerName, String image, int port) {
+    withEnv([
+        "TARGET_CONTAINER=${containerName}",
+        "TARGET_IMAGE=${image}",
+        "TARGET_PORT=${port}"
+    ]) {
+        sh '''
+            if docker container inspect "$TARGET_CONTAINER" >/dev/null 2>&1; then
+                docker rm -f "$TARGET_CONTAINER"
+            fi
+
+            docker run -d \
+                --name "$TARGET_CONTAINER" \
+                -p "127.0.0.1:$TARGET_PORT:8080" \
+                "$TARGET_IMAGE"
+        '''
+    }
+}
+// Jenkins CI/CD Playground - Declarative Pipeline
 pipeline {
     agent any
 
@@ -265,20 +280,18 @@ pipeline {
                     pullImage("ghcr.io/rmarintech/${env.APP_NAME}:${env.APP_VERSION}")
                 }
 
-                // Activamos el rollback únicamente después de descargar correctamente la imagen.
                 script {
                     env.STAGING_ROLLBACK_REQUIRED = 'true'
                 }
-                sh '''
-                    if docker container inspect playground-staging >/dev/null 2>&1; then
-                        docker rm -f playground-staging
-                    fi
 
-                    docker run -d \
-                        --name playground-staging \
-                        -p 127.0.0.1:8085:8080 \
-                        "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                '''
+                // Activamos el rollback únicamente después de descargar correctamente la imagen.
+                script {
+                    deployContainer(
+                        'playground-staging',
+                        "ghcr.io/rmarintech/${env.APP_NAME}:${env.APP_VERSION}",
+                        8085
+                    )
+                }
             }
         }
 
@@ -393,16 +406,13 @@ pipeline {
                     env.PRODUCTION_ROLLBACK_REQUIRED = 'true'
                 }
 
-                sh '''
-                    if docker container inspect playground-production >/dev/null 2>&1; then
-                        docker rm -f playground-production
-                    fi
-
-                    docker run -d \
-                        --name playground-production \
-                        -p 127.0.0.1:8086:8080 \
-                        "$PROMOTED_IMAGE"
-                '''
+                script {
+                    deployContainer(
+                        'playground-production',
+                        env.PROMOTED_IMAGE,
+                        8086
+                    )
+                }
             }
         }
 

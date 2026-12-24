@@ -294,17 +294,23 @@ pipeline {
                         echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
                         docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-
-                        if docker container inspect playground-production >/dev/null 2>&1; then
-                            docker rm -f playground-production
-                        fi
-
-                        docker run -d \
-                            --name playground-production \
-                            -p 127.0.0.1:8086:8080 \
-                            "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
                     '''
                 }
+
+                script {
+                    env.PRODUCTION_ROLLBACK_REQUIRED = 'true'
+                }
+
+                sh '''
+                    if docker container inspect playground-production >/dev/null 2>&1; then
+                        docker rm -f playground-production
+                    fi
+
+                    docker run -d \
+                        --name playground-production \
+                        -p 127.0.0.1:8086:8080 \
+                        "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                '''
             }
         }
 
@@ -327,6 +333,9 @@ pipeline {
                         --max-time 5 \
                         http://127.0.0.1:8080/actuator/health/readiness
                 '''
+                script {
+                    env.PRODUCTION_ROLLBACK_REQUIRED = 'false'
+                }
             }
         }
 
@@ -345,11 +354,8 @@ pipeline {
         failure {
             script {
                 if (env.STAGING_ROLLBACK_REQUIRED == 'true') {
-
                     if (env.PREVIOUS_STAGING_IMAGE?.trim()) {
-
                         echo "Rolling back to ${env.PREVIOUS_STAGING_IMAGE}"
-
                         sh '''
                             docker image inspect "$PREVIOUS_STAGING_IMAGE" >/dev/null
 
@@ -362,11 +368,30 @@ pipeline {
                                 -p 127.0.0.1:8085:8080 \
                                 "$PREVIOUS_STAGING_IMAGE"
                         '''
-
                         echo 'Previous staging container restored'
-
                     } else {
                         echo 'Rollback unavailable: no previous image'
+                    }
+                }
+
+                if (env.PRODUCTION_ROLLBACK_REQUIRED == 'true') {
+                    if (env.PREVIOUS_PRODUCTION_IMAGE?.trim()) {
+                        echo "Rolling back production to ${env.PREVIOUS_PRODUCTION_IMAGE}"
+                        sh '''
+                            docker image inspect "$PREVIOUS_PRODUCTION_IMAGE" >/dev/null
+
+                            if docker container inspect playground-production >/dev/null 2>&1; then
+                                docker rm -f playground-production
+                            fi
+
+                            docker run -d \
+                                --name playground-production \
+                                -p 127.0.0.1:8086:8080 \
+                                "$PREVIOUS_PRODUCTION_IMAGE"
+                        '''
+                        echo 'Previous production container restored'
+                    } else {
+                        echo 'Production rollback unavailable: no previous image'
                     }
                 }
             }

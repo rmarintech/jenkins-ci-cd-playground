@@ -21,6 +21,35 @@ String getPreviousImage(String containerName) {
     return imageId
 }
 
+void pullImage(String image) {
+
+    withEnv(["TARGET_IMAGE=${image}"]) {
+
+        withCredentials([
+            usernamePassword(
+                credentialsId: 'ghcr-credentials',
+                usernameVariable: 'GHCR_USER',
+                passwordVariable: 'GHCR_TOKEN'
+            )
+        ]) {
+            // set -x	Activa el trazado de comandos.
+            // set +x	Desactiva el trazado de comandos.
+            // trap     Registra un comando que se ejecutará cuando termine el shell, tanto si finaliza correctamente como si se produce un error ordinario.
+            sh '''
+                set +x
+
+                DOCKER_CONFIG=$(mktemp -d)
+                export DOCKER_CONFIG
+                trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+                docker pull "$TARGET_IMAGE"
+            '''
+        }
+    }
+}
+
 pipeline {
     agent any
 
@@ -232,26 +261,10 @@ pipeline {
                     echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
                 }
 
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'ghcr-credentials',
-                        usernameVariable: 'GHCR_USER',
-                        passwordVariable: 'GHCR_TOKEN'
-                    )
-                ]) {
-                    sh '''
-                        set +x
-
-                        DOCKER_CONFIG=$(mktemp -d)
-                        export DOCKER_CONFIG
-                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-
-                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-
-                        docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-
-                        '''
+                script {
+                    pullImage("ghcr.io/rmarintech/${env.APP_NAME}:${env.APP_VERSION}")
                 }
+
                 // Activamos el rollback únicamente después de descargar correctamente la imagen.
                 script {
                     env.STAGING_ROLLBACK_REQUIRED = 'true'
@@ -368,32 +381,12 @@ pipeline {
                 echo "Deploying ${env.PROMOTED_IMAGE} to production"
 
                 script {
-                    env.PREVIOUS_STAGING_IMAGE = getPreviousImage('playground-staging')
-                    echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
+                    env.PREVIOUS_PRODUCTION_IMAGE = getPreviousImage('playground-production')
+                    echo "Previous production image: ${env.PREVIOUS_PRODUCTION_IMAGE}"
                 }
 
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'ghcr-credentials',
-                        usernameVariable: 'GHCR_USER',
-                        passwordVariable: 'GHCR_TOKEN'
-                    )
-                ]) {
-
-                    // set -x	Activa el trazado de comandos.
-                    // set +x	Desactiva el trazado de comandos.
-                    // trap     Registra un comando que se ejecutará cuando termine el shell, tanto si finaliza correctamente como si se produce un error ordinario.
-                    sh '''
-                        set +x
-
-                        DOCKER_CONFIG=$(mktemp -d)
-                        export DOCKER_CONFIG
-                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-
-                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-
-                        docker pull "$PROMOTED_IMAGE"
-                    '''
+                script {
+                    pullImage(env.PROMOTED_IMAGE)
                 }
 
                 script {

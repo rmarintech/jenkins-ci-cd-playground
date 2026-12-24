@@ -13,16 +13,21 @@
 ![Quality Gate](https://img.shields.io/badge/Quality%20Gate-Passed-brightgreen?style=flat-square)
 ![Docker](https://img.shields.io/badge/Docker-CLI%20%2B%20Buildx-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![GHCR](https://img.shields.io/badge/GHCR-Private%20package-181717?style=flat-square&logo=github&logoColor=white)
+![CD](https://img.shields.io/badge/CD-Staging%20%2F%20Production-2496ED?style=flat-square)
+![Rollback](https://img.shields.io/badge/Rollback-Verified-brightgreen?style=flat-square)
+![Trivy](https://img.shields.io/badge/Trivy-0.77.0%20%28CLI%20verified%29-1904DA?style=flat-square)
 
-Proyecto práctico para profundizar en **integración continua y entrega continua (CI/CD)** mediante Jenkins, utilizando una aplicación Java desarrollada con Spring Boot como base para los ejercicios de compilación, testing, empaquetado y, en fases posteriores, despliegue automatizado.
+Proyecto para profundizar en **integración continua y entrega continua (CI/CD)** mediante Jenkins, utilizando una aplicación Java desarrollada con Spring Boot como base para los ejercicios de compilación, testing, empaquetado, publicación de imágenes, despliegue automatizado, promoción entre entornos y recuperación ante fallos.
 
 El laboratorio se desarrolla de forma incremental. En la primera etapa se ha instalado Jenkins con Docker, configurado un entorno de compilación y creado un **Freestyle Job** integrado con GitHub y Maven. Se han comprobado tanto los builds exitosos como los fallidos, la publicación de informes JUnit y el archivado de artefactos con fingerprints.
 
-La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. La tercera etapa incorpora **SonarQube Community Build, SonarScanner for Maven y JaCoCo**, con un Quality Gate obligatorio antes del empaquetado. Se ha comprobado tanto el bloqueo del pipeline por cobertura insuficiente como su recuperación al alcanzar el **100 % de cobertura de líneas (5/5)**. La comprobación independiente de vulnerabilidades y los despliegues siguen siendo simulados.
+La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. La tercera etapa incorpora **SonarQube Community Build, SonarScanner for Maven y JaCoCo**, con un Quality Gate obligatorio antes del empaquetado. Se ha comprobado tanto el bloqueo del pipeline por cobertura insuficiente como su recuperación al alcanzar el **100 % de cobertura de líneas (5/5)**. La rama independiente de vulnerabilidades sigue siendo simulada en Jenkins.
 
 La cuarta etapa incorpora la contenerización de Spring Boot, una imagen personalizada de Jenkins con Docker CLI y Buildx, el acceso al Docker Engine de Docker Desktop y la construcción, etiquetado y publicación automática de imágenes en **GitHub Container Registry (GHCR)**. Se ha comprobado también la descarga autenticada del paquete privado.
 
-**Estado a 24/12/2026:** fases 1–5 completadas; fase 6 avanzada hasta la publicación y descarga de imágenes. Último pipeline comunicado: `SUCCESS`. Última cobertura comprobada: 100 %; Quality Gate superado. Los badges reflejan resultados comprobados, no métricas dinámicas. Próximo objetivo: desplegar una imagen publicada en `staging`, verificar su salud automáticamente y practicar rollback.
+La fase de entrega continua despliega contenedores reales en dos entornos locales (`staging` y `production`), verifica su disponibilidad con Actuator, conserva el digest de la imagen validada y permite promocionarla a producción sin recompilar, previa aprobación manual. Los rollbacks de ambos entornos se han probado antes y después de extraer cinco funciones reutilizables del Jenkinsfile.
+
+**Estado actual:** fases 1–5 completadas; fase 6.22 completada y fase 6.23 iniciada. Despliegues normales `SUCCESS`, promoción con identidad de imagen comprobada, fallos controlados `FAILURE` con restauración de la imagen anterior y Actuator `UP`. Trivy 0.77.0 configurado como servicio bajo demanda en Compose y versión verificada; primer escaneo de vulnerabilidades e integración en Jenkins pendientes. Última cobertura comprobada: 100 %; Quality Gate superado. Los badges reflejan resultados históricos comprobados, no métricas dinámicas. Los entornos son locales, no infraestructura productiva real.
 
 ## 🛠️ Tecnologías
 
@@ -30,9 +35,9 @@ La cuarta etapa incorpora la contenerización de Spring Boot, una imagen persona
 | --- | --- |
 | Java 21 | Lenguaje y entorno de ejecución |
 | Spring Boot 4.2.1 | Aplicación backend REST |
-| Spring Boot Actuator | Endpoint de salud para futuras comprobaciones de despliegue |
+| Spring Boot Actuator | Health y readiness para smoke tests automatizados |
 | Jenkins LTS | Automatización de builds y CI/CD |
-| Docker Compose | Infraestructura local de Jenkins y SonarQube |
+| Docker Compose | Infraestructura local de Jenkins, SonarQube y Trivy bajo demanda |
 | Docker Engine / Docker Desktop | Construcción y ejecución de contenedores |
 | Docker CLI y Buildx | Construcción y publicación de imágenes desde Jenkins |
 | Eclipse Temurin 21 JRE | Imagen base de ejecución de Spring Boot |
@@ -45,6 +50,9 @@ La cuarta etapa incorpora la contenerización de Spring Boot, una imagen persona
 | SonarQube Scanner for Jenkins | Integración del servidor, credenciales y espera del Quality Gate |
 | JaCoCo 0.8.13 | Instrumentación y generación de informes de cobertura |
 | Git y GitHub | Control de versiones y origen del código fuente |
+| Copy Artifact | Recuperación del digest archivado en un build de staging |
+| curlimages/curl:8.24.0 | Smoke tests desde un contenedor temporal |
+| Trivy 0.77.0 | Herramienta de análisis de vulnerabilidades preparada; escaneo pendiente |
 
 ## 📚 Evolución del proyecto
 
@@ -55,7 +63,8 @@ La cuarta etapa incorpora la contenerización de Spring Boot, una imagen persona
 | 3 | Freestyle Job, Maven, GitHub, JUnit y artefactos | ✅ Completada |
 | 4 | Declarative Pipeline, parámetros, paralelismo, credenciales y triggers | ✅ Completada |
 | 5 | SonarQube, Quality Profiles, Quality Gates y JaCoCo | ✅ Completada |
-| 6 | Docker, versionado y publicación en GHCR | 🚧 Construcción, publicación y descarga completadas; despliegue pendiente |
+| 6 | Docker, GHCR, despliegue, promoción, rollback y refactorización | ✅ Hasta 6.22; promoción y rollback verificados |
+| 6.23 | Trivy y análisis independiente de vulnerabilidades | 🚧 Servicio Compose y versión verificados; escaneo e integración pendientes |
 
 ## 🏗️ Arquitectura actual
 
@@ -64,44 +73,35 @@ flowchart LR
     DEV[Desarrollador] -->|Git push| GH[GitHub: main]
     DEV -->|Build with Parameters| J
     subgraph HOST[Docker Desktop - motor compartido]
-        subgraph NET[Red Docker Compose]
-            subgraph D[Contenedor Jenkins personalizado]
-                J[Jenkins Controller] --> W[Workspace]
-                W --> M[Maven: compile y test]
-                M --> R[JUnit XML]
-                M --> JC[JaCoCo XML]
-                JC --> SC[SonarScanner for Maven]
-                SC --> G{Quality Gate}
-                G -->|OK| P[Package: JAR]
-                G -->|ERROR| F[Pipeline interrumpido]
-                P --> A[Artefactos y fingerprints]
-                P --> CLI[Docker CLI y Buildx]
-                J --> C[Almacén de credenciales]
-                C -.-> SC
-                C -.-> CLI
-                R --> J
-            end
-            SQ[SonarQube Community Build] --> DB[(H2 y volúmenes)]
-            SC -->|HTTP y token| SQ
-            SQ -->|Webhook| J
-            J -->|Consultar estado| SQ
+        subgraph NET[Infraestructura Docker Compose]
+            J[Jenkins Controller] --> W[Workspace Maven]
+            W --> SC[JUnit, JaCoCo y SonarScanner]
+            SC --> SQ[SonarQube Community Build]
+            SQ -->|Quality Gate y webhook| J
+            J --> CLI[Docker CLI y Buildx]
+            J --> A[Artefactos JAR y digest validado]
+            A --> V[(jenkins_data)]
+            TR[Trivy bajo demanda] --> CACHE[(trivy_cache)]
         end
         CLI -->|Socket Docker| ENG[Docker Engine]
-        ENG --> IMG[Imágenes locales versionadas]
-        ENG --> APP[Contenedor manual: 1.0.0]
-        J -.-> V[(jenkins_data)]
-        A -.-> V
+        TR -.->|Socket Docker: escaneo pendiente| ENG
+        ENG --> IMG[Imágenes locales]
+        ENG --> ST[playground-staging: 8085]
+        ENG --> PR[playground-production: 8086]
+        ENG --> APP[Contenedor manual: 8084]
+        ST -->|Readiness| CURL[Contenedor temporal curl]
+        PR -->|Readiness| CURL
     end
-    J -->|pollSCM cada 2 min| GH
+    J -->|pollSCM| GH
     GH -->|Checkout| W
-    IMG -->|Docker push autenticado| REG[GHCR: paquete privado]
-    REG -->|Docker pull autenticado| HOST
-    REG -.-> FUT[Despliegue automatizado pendiente]
+    IMG -->|Push autenticado| REG[GHCR privado]
+    REG -->|Pull autenticado| ENG
+    A -->|Copy Artifact y aprobación| J
 ```
 
-Jenkins descarga el código de la rama `main` y ejecuta Maven dentro del contenedor Linux. Los informes de tests y el JAR quedan asociados al build correspondiente. La configuración, los plugins, las herramientas, las credenciales y el historial de Jenkins se conservan en un volumen Docker.
+Jenkins descarga el código de `main`, compila y valida la aplicación en el nodo integrado. Los builds de `development` y `staging` construyen y publican imágenes versionadas en GHCR. Staging despliega por tag, comprueba readiness y archiva una referencia por digest. Producción recupera el digest de un build concreto de staging, solicita aprobación y despliega esa imagen sin reconstruirla. En caso de fallo de despliegue o smoke test, se intenta restaurar la imagen local anterior del entorno afectado.
 
-El Freestyle Job se ejecuta manualmente. El Declarative Pipeline admite ejecuciones manuales parametrizadas y automáticas mediante `pollSCM`. El webhook interno de SonarQube comunica el resultado del Quality Gate. Jenkins utiliza el mismo Docker Engine que PowerShell y Docker Desktop mediante `/var/run/docker.sock`; las imágenes construidas se publican en GHCR. No hay webhook de GitHub ni despliegues reales desde Jenkins. El contenedor Spring Boot probado manualmente es independiente de los servicios de infraestructura de Compose.
+Jenkins y SonarQube son servicios persistentes de Compose; Trivy se ejecuta bajo demanda. Los contenedores de aplicación se gestionan desde el pipeline mediante Docker CLI y no forman parte del Compose de infraestructura. Todos comparten Docker Engine. No se ha configurado un webhook de GitHub: se utiliza `pollSCM`.
 
 ## 💡 Conceptos fundamentales de Jenkins
 
@@ -158,9 +158,9 @@ mvn spring-boot:run
 | GET | <http://localhost:8080/api/hello> | `Hello Jenkins!` |
 | GET | <http://localhost:8080/actuator/health> | `{"status":"UP"}` |
 
-El endpoint de Actuator se ha comprobado también en la aplicación ejecutada manualmente en Docker (puerto 8084). Los smoke tests automatizados y los despliegues desde Jenkins siguen pendientes.
+El endpoint de Actuator se ha comprobado también en la aplicación ejecutada manualmente en Docker (puerto 8084). En los despliegues desde Jenkins, readiness se comprueba automáticamente en los contenedores de staging y producción.
 
-### 3. Levantar Jenkins y SonarQube mediante Docker Compose
+### 3. Levantar Jenkins y SonarQube mediante Docker Compose (Trivy bajo demanda)
 
 Configuración de referencia utilizada para el laboratorio (`docker-compose.yml`):
 
@@ -194,12 +194,21 @@ services:
       - sonarqube_logs:/opt/sonarqube/logs
     restart: unless-stopped
 
+  trivy:
+    image: aquasec/trivy:0.77.0
+    profiles:
+      - tools
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - trivy_cache:/root/.cache/
+
 volumes:
   jenkins_data:
     name: jenkins-ci-cd-playground_jenkins_data
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
+  trivy_cache:
 ```
 
 | Elemento | Función |
@@ -216,6 +225,8 @@ volumes:
 | `127.0.0.1:9000:9000` | Publica SonarQube únicamente en el equipo local. |
 | `sonarqube_data`, `sonarqube_extensions`, `sonarqube_logs` | Persistencia de datos, extensiones y logs de SonarQube. |
 | `SONAR_ES_BOOTSTRAP_CHECKS_DISABLE` | Desactiva comprobaciones de arranque de Elasticsearch para el laboratorio local. |
+| `trivy` / perfil `tools` | Herramienta temporal, no se inicia por defecto con Compose. |
+| `trivy_cache` | Volumen para reutilizar las bases de datos y la caché de Trivy. |
 
 El nombre explícito del volumen corresponde al volumen comprobado durante el laboratorio. El fichero Compose definitivo del repositorio es la referencia para el arranque; este ejemplo documenta la configuración utilizada, no una inspección de la última revisión del fichero.
 
@@ -229,7 +240,7 @@ docker compose ps
 | Jenkins | <http://localhost:8083> | `http://jenkins:8080` |
 | SonarQube | <http://localhost:9000> | `http://sonarqube:9000` |
 
-Ambos servicios comparten la red por defecto de Compose. Para añadir SonarQube a una instalación existente sin recrear Jenkins: `docker compose up -d sonarqube`. Se utiliza H2 integrada, solo para el laboratorio; en producción se requiere una base de datos soportada y una configuración apropiada de Elasticsearch. Las etiquetas de imágenes no fijan una versión inmutable.
+Jenkins y SonarQube comparten la red por defecto de Compose. Trivy se invoca explícitamente mediante `docker compose run --rm trivy --version` sin reiniciar esos servicios. Para añadir SonarQube a una instalación existente sin recrear Jenkins: `docker compose up -d sonarqube`. Se utiliza H2 integrada, solo para el laboratorio; en producción se requiere una base de datos soportada y una configuración apropiada de Elasticsearch. Las etiquetas de imágenes no fijan una versión inmutable.
 
 > [!IMPORTANT]
 > No ejecutar `docker compose down -v` si se quiere conservar la configuración, historial y resultados de Jenkins y SonarQube. El fichero Compose define la infraestructura; los datos residen en los volúmenes persistentes.
@@ -261,6 +272,7 @@ No incluir la contraseña inicial ni las credenciales de administración en el r
 | Maven Integration | Integración de Maven en Freestyle Jobs. |
 | Timestamper | Marcas temporales de los logs. |
 | SonarQube Scanner for Jenkins | Conexión con SonarQube, `withSonarQubeEnv` y `waitForQualityGate`. |
+| Copy Artifact | Recuperar `validated-staging-image.txt` de un build concreto de staging. |
 
 Se ha utilizado la instalación de plugins sugeridos. Git, JUnit y la configuración de pipelines forman parte del entorno de trabajo del laboratorio; no se ha comprobado individualmente el inventario completo de plugins ni sus versiones. En la fase 5 se instaló explícitamente SonarQube Scanner desde **Manage Jenkins → Plugins → Available plugins** y se reinició Jenkins.
 
@@ -507,6 +519,8 @@ Las etapas se ejecutan secuencialmente. Si un comando devuelve un código de sal
 
 ### 4.3. Acciones posteriores a la ejecución (`post`)
 
+Ejemplo inicial de la fase 4 (la implementación actual está en el [Jenkinsfile](./Jenkinsfile)):
+
 ```groovy
 post {
     always {
@@ -522,7 +536,7 @@ post {
 | --- | --- |
 | `always` | Ejecutar la acción independientemente del resultado del pipeline. |
 | `success` | Ejecutar la acción cuando el resultado es exitoso. |
-| `failure` | Ejecutar acciones específicas ante un fallo (disponible, no configurada). |
+| `failure` | Ejecutar acciones específicas ante un fallo (ahora configurada para rollback). |
 | `unstable` | Ejecutar acciones ante un build inestable (disponible, no configurada). |
 | `cleanup` | Ejecutar tareas de limpieza después del resto de condiciones (disponible, no configurada). |
 
@@ -586,7 +600,7 @@ environment {
 }
 ```
 
-`APP_VERSION` identifica cada ejecución mediante una versión derivada del número de build. Todavía no modifica la versión del `pom.xml` ni el nombre del JAR generado. Desde la fase 6 se utiliza para etiquetar imágenes Docker locales y publicadas en GHCR, facilitando la trazabilidad entre build, commit e imagen.
+`APP_VERSION` identifica cada ejecución mediante una versión derivada del número de build. No modifica la versión del `pom.xml` ni el nombre del JAR generado. En producción, el `APP_VERSION` del build no identifica la imagen desplegada: se utiliza `PROMOTED_IMAGE` por digest. Desde la fase 6 se utiliza para etiquetar imágenes Docker locales y publicadas en GHCR, facilitando la trazabilidad entre build, commit e imagen.
 
 ### 4.7. Pipelines parametrizados (`parameters`)
 
@@ -600,11 +614,13 @@ parameters {
 }
 ```
 
-El parámetro se consulta mediante `params.DEPLOY_ENV`. Jenkins presenta el formulario **Build with Parameters**, que permite seleccionar el entorno al iniciar el build. El primer valor (`development`) es el predeterminado y se utiliza en las ejecuciones automáticas de este laboratorio.
+Este es el ejemplo inicial. En la fase 6 se añadió `STAGING_BUILD_NUMBER` (string, vacío por defecto, `trim: true`) para seleccionar el build validado que se promociona. El parámetro de entorno se consulta mediante `params.DEPLOY_ENV`. Jenkins presenta el formulario **Build with Parameters**, que permite seleccionar el entorno al iniciar el build. El primer valor (`development`) es el predeterminado y se utiliza en las ejecuciones automáticas de este laboratorio.
 
 Al introducir o modificar parámetros en el `Jenkinsfile`, una ejecución puede ser necesaria para actualizar la configuración del job y mostrar el nuevo formulario. Los cambios ordinarios de etapas no deberían requerir dos builds.
 
 ### 4.8. Ejecución condicional (`when`)
+
+Ejemplo histórico de la fase 4; el despliegue actual se describe en la fase 6.
 
 ```groovy
 stage('Deploy to Staging') {
@@ -623,7 +639,7 @@ Se han comprobado ambos comportamientos: con `staging` se ejecuta la etapa; con 
 
 ### 4.9. Aprobación manual (`input`)
 
-La etapa de producción solicita una aprobación antes del despliegue simulado:
+En la fase 4 la etapa de producción solicitaba aprobación antes de un despliegue simulado:
 
 ```groovy
 stage('Deploy to Production') {
@@ -649,7 +665,7 @@ stage('Deploy to Production') {
 Se ha completado una ejecución de producción con `SUCCESS`. La aprobación se encuentra dentro de `steps`, por lo que solamente se solicita si se cumple `when`. El tiempo de espera cuenta dentro del timeout global. No se ha configurado una lista específica de aprobadores (`submitter`) ni se ha probado el rechazo manual.
 
 > [!NOTE]
-> Los despliegues son simulaciones mediante `echo`. Seleccionar `production` no despliega ninguna aplicación real. Los permisos de aprobación y la promoción de un mismo artefacto entre entornos se deberán abordar antes de implementar CD real.
+> Este ejemplo es histórico. Desde la fase 6, `production` sí despliega un contenedor local real por digest tras aprobación manual. Sigue pendiente restringir los aprobadores autorizados.
 
 ### 4.10. Ejecución paralela y gestión de fallos (`parallel`, `failFast`)
 
@@ -673,7 +689,7 @@ stage('Quality Checks') {
 }
 ```
 
-Se comprobó que las dos ramas comenzaban a las `10:22:12`, confirmando su ejecución simultánea. Ambas utilizan el mismo nodo y workspace; paralelismo no implica necesariamente máquinas diferentes. En un pipeline real deben evitarse escrituras concurrentes incompatibles sobre los mismos ficheros.
+Se comprobó que las dos ramas comenzaban simultáneamente. Ambas utilizan el mismo nodo y workspace; paralelismo no implica necesariamente máquinas diferentes. En un pipeline real deben evitarse escrituras concurrentes incompatibles sobre los mismos ficheros.
 
 `failFast true` solicita la interrupción de las demás ramas cuando una falla. Para practicarlo se modificó temporalmente `Code Quality` con `sleep 2` y `exit 1`, y `Security Scan` con `sleep 30`. El resultado observado fue:
 
@@ -758,223 +774,47 @@ Procedimiento comprobado:
 2. Añadir un comentario al `Jenkinsfile`, realizar un commit y enviarlo a GitHub.
 3. No iniciar ningún build manualmente. Jenkins detecta el cambio e inicia una ejecución automática.
 
-Resultado confirmado: `Started by an SCM change`. Las consultas pueden revisarse desde **Polling Log**. Los builds automáticos utilizan `development` como valor predeterminado, por lo que no entran en las etapas de despliegue simulado.
+Resultado confirmado: `Started by an SCM change`. Las consultas pueden revisarse desde **Polling Log**. Los builds automáticos utilizan `development` como valor predeterminado, por lo que no entran en las etapas de despliegue.
 
-### 4.13. Flujo completo del pipeline actual (actualizado tras la publicación en GHCR)
+### 4.13. Flujo completo del pipeline actual
 
 ```mermaid
 flowchart TD
-    G[GitHub: main] --> C[Checkout]
-    M[Build with Parameters] --> C
-    C --> I[Build Information]
-    I --> K[Credentials Demo]
-    K --> B[Compile]
-    B --> T[Test + informe JaCoCo XML]
-    T --> Q{Quality Checks - parallel}
-    Q --> CQ[Code Quality - SonarScanner for Maven]
+    C[Checkout] --> I[Build Information y Credentials Demo]
+    I --> D{DEPLOY_ENV}
+    D -->|development o staging| B[Compile y Test]
+    B --> Q{Quality Checks - parallel}
+    Q --> CQ[SonarScanner for Maven]
     Q --> SS[Security Scan - simulado]
-    CQ --> QG{Quality Gate}
-    SS --> QG
-    QG -->|OK| P[Package]
-    QG -->|ERROR| XQ[Pipeline interrumpido]
-    XQ --> POST
+    CQ --> G{Quality Gate}
+    SS --> G
+    G -->|OK| P[Package]
+    G -->|ERROR| F[FAILURE]
     P --> BI[Build Docker Image]
     BI --> PI[Push Docker Image - GHCR]
-    PI --> D{DEPLOY_ENV}
-    D -->|development| F[Fin de etapas]
-    D -->|staging| S[Deploy to Staging - simulado]
-    D -->|production| A{Aprobación manual}
-    A -->|Deploy| PR[Deploy to Production - simulado]
-    A -->|Abort| X[Build abortado]
-    S --> F
-    PR --> F
-    F --> POST[Post: JUnit siempre, artefactos si SUCCESS]
-    X --> POST
+    PI --> E{Entorno}
+    E -->|development| OK[SUCCESS]
+    E -->|staging| ST[Deploy to Staging]
+    ST --> S[Staging Smoke Test]
+    S -->|OK| A[Archivar validated-staging-image.txt]
+    A --> OK
+    D -->|production| R[Retrieve Validated Staging Image]
+    R --> AP{Aprobación manual}
+    AP -->|Deploy| PR[Deploy to Production por digest]
+    AP -->|Abort| AB[ABORTED]
+    PR --> PS[Production Smoke Test]
+    PS -->|OK| OK
+    ST -->|FAILURE| RB[Rollback de staging si activado]
+    S -->|FAILURE| RB
+    PR -->|FAILURE| RP[Rollback de producción si activado]
+    PS -->|FAILURE| RP
+    RB --> F
+    RP --> F
 ```
 
-Las dos ramas de `Quality Checks` deben terminar correctamente y el Quality Gate debe devolver `OK` para continuar a `Package`, construir la imagen y publicarla en GHCR. Estas dos últimas etapas se ejecutan para todos los valores de `DEPLOY_ENV`, incluido `development` en los builds automáticos. Ante un fallo, las etapas posteriores normalmente se omiten y se ejecutan las acciones `post` aplicables.
+Las etapas de compilación, tests, calidad, empaquetado, construcción y publicación de imagen se omiten en `production`. Los builds de `development` y `staging` publican JUnit en `post always` y archivan el JAR en `post success`. Producción no genera estos artefactos. El rollback se ejecuta en `post failure` cuando el indicador del entorno está activo; la recuperación no transforma el resultado original `FAILURE` en `SUCCESS`. El diagrama resume el flujo principal y no representa todos los posibles fallos de infraestructura.
 
-### 4.14. Jenkinsfile de referencia (actualizado hasta la publicación en GHCR)
-
-El siguiente código reúne los cambios realizados hasta publicar imágenes en GHCR, con indentación normalizada. El fichero `Jenkinsfile` versionado en el repositorio es la referencia de ejecución. La mejora opcional `set +x` se explica en la fase 6; no se ha confirmado si se añadió al fichero real.
-
-```groovy
-// Jenkins CI/CD Playground - Declarative Pipeline
-pipeline {
-    agent any
-
-    options {
-        timestamps()
-        timeout(time: 10, unit: 'MINUTES')
-        disableConcurrentBuilds()
-        buildDiscarder(logRotator(
-            numToKeepStr: '10',
-            artifactNumToKeepStr: '5'
-        ))
-    }
-
-    triggers {
-        pollSCM('H/2 * * * *')
-    }
-
-    tools {
-        maven 'Maven 3'
-    }
-
-    parameters {
-        choice(
-            name: 'DEPLOY_ENV',
-            choices: ['development', 'staging', 'production'],
-            description: 'Select the deployment environment'
-        )
-    }
-
-    environment {
-        APP_NAME = 'jenkins-ci-cd-playground'
-        APP_VERSION = "1.0.${env.BUILD_NUMBER}"
-    }
-
-    stages {
-        stage('Build Information') {
-            steps {
-                echo "Build number: ${env.BUILD_NUMBER}"
-                echo "Job name: ${env.JOB_NAME}"
-                echo "Git commit: ${env.GIT_COMMIT}"
-                echo "Workspace: ${env.WORKSPACE}"
-                echo "Node: ${env.NODE_NAME}"
-                echo "Build URL: ${env.BUILD_URL}"
-                echo "Application: ${env.APP_NAME}"
-                echo "Version: ${env.APP_VERSION}"
-                echo "Environment: ${params.DEPLOY_ENV}"
-            }
-        }
-
-        stage('Credentials Demo') {
-            steps {
-                withCredentials([
-                    string(credentialsId: 'demo-api-token', variable: 'API_TOKEN')
-                ]) {
-                    sh '''
-                        if [ -n "$API_TOKEN" ]; then
-                            echo "API token successfully loaded"
-                        else
-                            exit 1
-                        fi
-                    '''
-                }
-            }
-        }
-
-        stage('Compile') {
-            steps {
-                sh 'mvn clean compile'
-            }
-        }
-
-        stage('Test') {
-            steps {
-                sh 'mvn test'
-            }
-        }
-
-        stage('Quality Checks') {
-            failFast true
-            parallel {
-                stage('Code Quality') {
-                    steps {
-                        withSonarQubeEnv('SonarQube') {
-                            sh '''
-                                mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
-                                    -Dsonar.projectKey=jenkins-ci-cd-playground
-                            '''
-                        }
-                    }
-                }
-                stage('Security Scan') {
-                    steps {
-                        echo 'Scanning security vulnerabilities...'
-                        sh 'sleep 3'
-                    }
-                }
-            }
-        }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-        }
-
-        stage('Package') {
-            steps {
-                sh 'mvn package -DskipTests'
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
-            }
-        }
-
-        stage('Push Docker Image') {
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'ghcr-credentials',
-                        usernameVariable: 'GHCR_USER',
-                        passwordVariable: 'GHCR_TOKEN'
-                    )
-                ]) {
-                    sh '''
-                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-                        docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                        docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                        docker logout ghcr.io
-                    '''
-                }
-            }
-        }
-
-        stage('Deploy to Staging') {
-            when {
-                expression {
-                    params.DEPLOY_ENV == 'staging'
-                }
-            }
-            steps {
-                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to staging"
-            }
-        }
-
-        stage('Deploy to Production') {
-            when {
-                expression {
-                    params.DEPLOY_ENV == 'production'
-                }
-            }
-            steps {
-                input message: 'Do you approve the production deployment?',
-                      ok: 'Deploy'
-                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
-            }
-        }
-    }
-
-    post {
-        always {
-            junit 'target/surefire-reports/*.xml'
-        }
-        success {
-            archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
-        }
-    }
-}
-```
-
-### 4.15. Resultados y conceptos practicados
+### 4.14. Resultados y conceptos practicados
 
 | Comprobación | Resultado |
 | --- | --- |
@@ -986,7 +826,7 @@ pipeline {
 | Variables de Jenkins y variables propias | ✅ Comprobadas |
 | Parámetros de ejecución | ✅ Selección de `staging` comprobada |
 | Ejecución condicional | ✅ Etapa ejecutada y omitida según el parámetro |
-| Aprobación manual de producción simulada | ✅ SUCCESS |
+| Aprobación manual de producción (inicialmente simulada, después real en el laboratorio) | ✅ SUCCESS |
 | Ejecución paralela | ✅ Inicio simultáneo comprobado |
 | `failFast` y fallo intencionado | ✅ FAILURE observado; interrupción anticipada no confirmada en el log conservado |
 | Restauración después del fallo | ✅ SUCCESS |
@@ -1286,7 +1126,7 @@ En **Quality Profiles**, filtrando por Java, se observaron los perfiles integrad
 | Sonar way comprehensive | 608 | No utilizado |
 | Sonar agentic AI | 463 | No utilizado |
 
-Los números corresponden a la captura de la instalación del 22/12/2026 y pueden variar con actualizaciones. Los perfiles `Built-in` son mantenidos por SonarQube. Para personalizar reglas se puede crear un perfil propio a partir de uno existente. En este laboratorio se ha mantenido `Sonar way core`; no se ha creado un Quality Profile personalizado.
+Los números pueden variar con actualizaciones. Los perfiles `Built-in` son mantenidos por SonarQube. Para personalizar reglas se puede crear un perfil propio a partir de uno existente. En este laboratorio se ha mantenido `Sonar way core`; no se ha creado un Quality Profile personalizado.
 
 Al pulsar el número de reglas activas se accede al catálogo, con descripción, clasificación, severidad y ejemplos de código. La selección de reglas (**Quality Profile**) es independiente de las condiciones de aceptación de métricas (**Quality Gate**).
 
@@ -1306,11 +1146,11 @@ Al pulsar el número de reglas activas se accede al catálogo, con descripción,
 | Mejora de cobertura del 60 % al 100 % | ✅ Comprobada |
 | Último estado comunicado del pipeline | ✅ SUCCESS |
 | Escaneo independiente de dependencias vulnerables | ⏳ Simulado, pendiente de integrar |
-| Despliegue real | ⏳ Pendiente |
+| Despliegue real | ✅ Implementado posteriormente en la fase 6 |
 
-## 🐳 Fase 6 — Docker, versionado y publicación en GHCR
+## 🐳 Fase 6 — Docker, GHCR y entrega continua
 
-En esta fase se ha transformado el JAR en una imagen Docker ejecutable, preparado Jenkins para construir imágenes usando Docker Desktop y automatizado su publicación en un registry remoto. El paquete privado de GHCR y su descarga autenticada se han comprobado. El despliegue desde Jenkins sigue siendo simulado.
+En esta fase se ha transformado el JAR en una imagen Docker ejecutable, preparado Jenkins para construir imágenes usando Docker Desktop y automatizado su publicación en un registry remoto. El paquete privado de GHCR y su descarga autenticada se han comprobado. Posteriormente se han implementado y comprobado los despliegues de staging y producción, promoción por digest, smoke tests y rollback.
 
 ### 6.1. Dockerfile de la aplicación
 
@@ -1367,7 +1207,7 @@ docker logs -f jenkins-playground-app
 | GET <http://localhost:8084/api/hello> | `Hello Jenkins!` |
 | GET <http://localhost:8084/actuator/health> | `{"groups":["liveness","readiness"],"status":"UP"}` |
 
-Se comprobó que la aplicación se ejecuta de forma independiente, sin Maven ni JDK dentro del contenedor. Estas comprobaciones fueron manuales; aún no son smoke tests del pipeline. El servicio de aplicación no se añadió al Compose de infraestructura.
+Se comprobó que la aplicación se ejecuta de forma independiente, sin Maven ni JDK dentro del contenedor. Estas comprobaciones iniciales fueron manuales; los smoke tests automatizados se incorporaron posteriormente. El servicio de aplicación no se añadió al Compose de infraestructura.
 
 ### 6.3. Imagen personalizada de Jenkins
 
@@ -1542,7 +1382,7 @@ stage('Push Docker Image') {
 
 `usernamePassword` inyecta ambas variables dentro de `withCredentials`. Las comillas simples triples del script Groovy evitan la interpolación de Groovy; el shell expande `"$GHCR_TOKEN"`. En shell, `'$GHCR_TOKEN'` se imprime literalmente, mientras que `"$GHCR_TOKEN"` se expande. El pipe entrega el token a `docker login --password-stdin` sin mostrarlo deliberadamente ni pasarlo como argumento. Jenkins intenta enmascarar secretos en los logs, pero no garantiza su protección absoluta.
 
-Como mejora de seguridad se propuso desactivar el trazado del shell durante la autenticación (no se ha confirmado su incorporación al Jenkinsfile):
+Como mejora de seguridad para el push se propuso desactivar el trazado del shell durante la autenticación (todavía no incorporado a `Push Docker Image` en el último Jenkinsfile revisado; sí se aplica en `pullImage()`):
 
 ```sh
 set +x
@@ -1550,7 +1390,7 @@ printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-st
 set -x
 ```
 
-Queda pendiente garantizar la limpieza incluso si falla `docker push` (por ejemplo, con un `trap` de shell o un bloque `finally`) y aislar `DOCKER_CONFIG` por ejecución. Un `logout` al final del script solo se alcanza si las instrucciones anteriores no lo interrumpen. Para despliegues, preferir una credencial de lectura independiente de la de publicación.
+Queda pendiente garantizar la limpieza incluso si falla `docker push` (por ejemplo, con un `trap` de shell o un bloque `finally`) y aislar su `DOCKER_CONFIG` por ejecución. La descarga ya utiliza un directorio temporal con `trap`. Un `logout` al final del script solo se alcanza si las instrucciones anteriores no lo interrumpen. Para despliegues, preferir una credencial de lectura independiente de la de publicación.
 
 ```mermaid
 sequenceDiagram
@@ -1579,28 +1419,215 @@ docker pull ghcr.io/rmarintech/jenkins-ci-cd-playground:1.0.X
 docker logout ghcr.io
 ```
 
-La prueba se confirmó como completada el 24/12/2026. No se conserva la salida detallada ni la etiqueta descargada. Al utilizar el mismo motor local, Docker puede reutilizar capas ya presentes; no se ha realizado una prueba de descarga en un segundo servidor limpio. Tampoco se ha ejecutado todavía un contenedor desplegado desde la imagen remota mediante el pipeline.
+La prueba se confirmó como completada. No se conserva la salida detallada ni la etiqueta descargada. Al utilizar el mismo motor local, Docker puede reutilizar capas ya presentes; no se ha realizado una prueba de descarga en un segundo servidor limpio. Posteriormente se verificó la descarga y ejecución de la imagen publicada desde el propio pipeline.
 
-### 6.10. Estado y siguientes objetivos
+### 6.10–6.14. Preparación de la entrega continua
+
+Una vez publicada la imagen en GHCR, el objetivo pasa de CI a CD: ejecutar una versión ya construida, verificarla y promoverla sin modificar su contenido. `development` mantiene la construcción y publicación sin despliegue. Los otros dos entornos son contenedores reales, aunque representan un entorno productivo únicamente simulado a nivel de infraestructura.
+
+| Entorno | Contenedor | Puerto local | Imagen |
+| --- | --- | --- | --- |
+| Prueba manual inicial | `jenkins-playground-app` | 8084 | Tag `1.0.0` |
+| Staging | `playground-staging` | 8085 | Tag del build de staging |
+| Production | `playground-production` | 8086 | Digest validado en staging |
+
+### 6.15. Despliegue automatizado en staging
+
+Jenkins recupera el ID de la imagen anterior mediante `docker inspect`, descarga la imagen publicada usando `ghcr-credentials` y activa el indicador `STAGING_ROLLBACK_REQUIRED` antes de reemplazar el contenedor. Se utiliza `docker run -d` con el puerto `127.0.0.1:8085:8080`. El contenedor anterior se elimina si existe. El servicio no se incluye en el Compose de infraestructura.
+
+### 6.16. Smoke test automático
+
+La etapa `Staging Smoke Test` ejecuta un contenedor temporal `curlimages/curl:8.24.0`, compartiendo el espacio de red del contenedor de aplicación. Por eso se utiliza el puerto interno 8080, no el 8085 publicado en el host.
+
+```sh
+docker run --rm --network container:playground-staging curlimages/curl:8.24.0 --fail --retry 15 --retry-connrefused --retry-delay 2 --max-time 5 http://127.0.0.1:8080/actuator/health/readiness
+```
+
+| Parámetro | Función |
+| --- | --- |
+| `--fail` | Devuelve error ante respuestas HTTP de error. |
+| `--retry 15` | Permite reintentos ante errores transitorios. |
+| `--retry-connrefused` | Incluye conexiones rechazadas mientras arranca Spring Boot. |
+| `--retry-delay 2` | Espera dos segundos entre reintentos. |
+| `--max-time 5` | Limita el tiempo de cada transferencia, no el de todo el pipeline. |
+
+La respuesta esperada es `{"status":"UP"}`. El smoke test verifica disponibilidad HTTP de readiness; no analiza explícitamente el JSON ni constituye una prueba funcional completa o del puerto publicado. Si `sh` falla, Jenkins no desactiva el indicador de rollback.
+
+### 6.17. Rollback de staging
+
+Antes de sustituir el contenedor se guarda su imagen en `PREVIOUS_STAGING_IMAGE`. El indicador se activa tras descargar correctamente la nueva imagen y se desactiva únicamente al superar el smoke test. En `post failure`, si está activo, se comprueba que la imagen anterior sigue disponible y se recrea el contenedor con ella. Si no había imagen anterior, se informa de que no hay rollback disponible.
+
+Se probó inicialmente con una URL de readiness inválida y se observó la restauración del contenedor y Actuator `UP`. Después se recuperó la URL correcta. En 6.22 se repitió la prueba con un fallo controlado tras el smoke test y se verificó también la identidad de la imagen.
+
+### 6.18–6.20. Despliegue, smoke test y rollback de producción
+
+Se implementó un segundo contenedor independiente, `playground-production`, con puerto 8086, aprobación manual mediante `input` y su propio estado de rollback (`PREVIOUS_PRODUCTION_IMAGE` y `PRODUCTION_ROLLBACK_REQUIRED`). El smoke test usa el puerto interno 8080 del contenedor de producción. Se comprobó el despliegue y la restauración tras un fallo de readiness. Se restauró después el endpoint correcto.
+
+### 6.21. Promoción de una imagen validada por digest
+
+**Build once, deploy many:** producción no recompila ni reconstruye una imagen. Tras superar el smoke test de staging se inspecciona el ID de la imagen en ejecución y se selecciona una referencia `RepoDigests` de GHCR. Se exige exactamente una línea coincidente y se archiva `validated-staging-image.txt` con fingerprint. El archivo contiene la referencia `ghcr.io/rmarintech/jenkins-ci-cd-playground@sha256:...`, no el binario ni las capas de la imagen.
+
+| Concepto | Uso |
+| --- | --- |
+| Tag Docker | Etiqueta legible, por ejemplo `1.0.51`; puede reasignarse. |
+| Digest de registry | Referencia inmutable del contenido del manifiesto o índice publicado. |
+| ID de imagen local (`.Image`) | Identificador de la imagen que utiliza un contenedor; no debe confundirse conceptualmente con el digest del registry. |
+| `STAGING_BUILD_NUMBER` | Número del build cuyos artefactos se recuperan mediante Copy Artifact. |
+| `PROMOTED_IMAGE` | Referencia por digest utilizada para `docker pull` y `docker run` en producción. |
+
+Se instaló el plugin **Copy Artifact**. En `Retrieve Validated Staging Image`, se valida que el número sea un entero positivo y se usa `specific(params.STAGING_BUILD_NUMBER)` para recuperar el TXT del mismo job. La aprobación muestra el número de build y la referencia exacta de imagen antes de ejecutar el despliegue.
+
+```mermaid
+sequenceDiagram
+    participant J as Jenkins
+    participant R as GHCR
+    participant S as Staging
+    participant A as Artefactos Jenkins
+    participant P as Production
+    J->>R: Build y push de imagen versionada
+    J->>R: Pull por tag
+    J->>S: Desplegar y comprobar readiness
+    S-->>J: Smoke test correcto
+    J->>A: Archivar referencia por digest
+    Note over J,A: Nuevo build con DEPLOY_ENV=production
+    J->>A: Copy Artifact del build seleccionado
+    J->>J: Aprobación manual con digest
+    J->>R: Pull por digest
+    J->>P: Desplegar misma imagen y smoke test
+```
+
+La primera promoción comprobada recuperó el artefacto del build #51 y se ejecutó en el build #54. Las etapas `Compile`, `Test`, `Quality Checks`, `Quality Gate`, `Package`, `Build Docker Image` y `Push Docker Image` se omiten en producción. Las acciones JUnit y archivado de JAR también se condicionan al entorno. La retención del TXT limita las versiones promocionables: preservar los builds o artefactos necesarios antes de su purga. Todavía no se valida explícitamente el resultado final del build fuente ni el formato completo del digest recuperado; el TXT se genera tras readiness correcto.
+
+#### Cómo ejecutar el flujo
+
+1. En Jenkins, seleccionar **Build with Parameters**, `DEPLOY_ENV=staging` y ejecutar. Verificar `SUCCESS` y la presencia de `validated-staging-image.txt`.
+2. Ejecutar otro build con `DEPLOY_ENV=production` y `STAGING_BUILD_NUMBER` igual al número del build de staging validado.
+3. Revisar la referencia por digest y aprobar **Deploy**.
+4. Verificar la salud y comparar los IDs de las imágenes desde PowerShell.
+
+```powershell
+docker inspect --format '{{.Image}}' playground-staging
+docker inspect --format '{{.Image}}' playground-production
+```
+
+| Servicio | URL |
+| --- | --- |
+| Staging | <http://127.0.0.1:8085/api/hello> |
+| Salud de staging | <http://127.0.0.1:8085/actuator/health> |
+| Producción | <http://127.0.0.1:8086/api/hello> |
+| Salud de producción | <http://127.0.0.1:8086/actuator/health> |
+
+Los IDs coinciden si se promociona la imagen actualmente desplegada en staging; no necesariamente si se elige un build histórico distinto.
+
+### 6.22. Refactorización del Jenkinsfile y verificación
+
+Se extrajeron cinco funciones Groovy fuera de `pipeline {}` para reutilizar la lógica de Docker entre entornos. El código completo está en el [Jenkinsfile](./Jenkinsfile).
+
+| Función | Responsabilidad |
+| --- | --- |
+| `getPreviousImage(String containerName)` | Obtener el ID de imagen del contenedor existente, si lo hay. |
+| `pullImage(String image)` | Descargar la imagen privada con credenciales temporales. |
+| `deployContainer(String containerName, String image, int port)` | Eliminar el contenedor anterior y ejecutar el nuevo. |
+| `smokeTest(String containerName)` | Comprobar readiness usando curl y reintentos. |
+| `rollback(String containerName, String previousImage, int port)` | Verificar la imagen anterior y reutilizar `deployContainer()`. |
+
+`withEnv` permite transmitir parámetros Groovy al shell como variables temporales. `pullImage()` desactiva el trazado (`set +x`), crea un `DOCKER_CONFIG` temporal con `mktemp -d` y registra `trap 'rm -rf "$DOCKER_CONFIG"' EXIT` para limpiar la autenticación al finalizar normalmente o ante un error ordinario. La etapa de push aún conserva login/logout sin aislamiento equivalente. La limpieza no está garantizada ante una terminación forzada del proceso.
+
+```mermaid
+flowchart TD
+    A[Recuperar imagen anterior] --> B[Descargar nueva imagen]
+    B --> C[Activar rollback del entorno]
+    C --> D[deployContainer]
+    D --> E[smokeTest]
+    E -->|SUCCESS| F[Desactivar rollback]
+    D -->|FAILURE| R[post failure: rollback]
+    E -->|FAILURE| R
+    R --> V[Comprobar imagen anterior local]
+    V --> RD[deployContainer con imagen anterior]
+```
+
+#### Evidencia de ejecución después de refactorizar
+
+Ambos builds normales finalizaron con `SUCCESS`. Los dos contenedores mostraron el mismo ID:
+
+```text
+sha256:b432c97a98036955b794dce95a58c3d61ee1266814646ca3fb48bb24d5a31014
+```
+
+Para probar el rollback refactorizado se introdujo temporalmente una instrucción `error()` después de `smokeTest()` y antes de desactivar el indicador correspondiente. Se realizó por separado en staging y producción. No se cambió la función compartida ni se invalidó el endpoint de salud.
+
+```groovy
+// Ejemplo TEMPORAL de prueba, no forma parte del Jenkinsfile normal:
+script {
+    smokeTest('playground-staging')
+    error('Simulated failure to verify refactored rollback')
+    env.STAGING_ROLLBACK_REQUIRED = 'false'
+}
+```
+
+| Prueba | Resultado Jenkins | Imagen después de la recuperación | Salud |
+| --- | --- | --- | --- |
+| Staging | `FAILURE` esperado | `sha256:b432c97a...` (igual a la anterior) | `UP` |
+| Producción | `FAILURE` esperado | `sha256:b432c97a...` (igual a la anterior) | `UP` |
+
+Durante el fallo controlado de producción, staging conservó la nueva imagen `sha256:4a2c737b34020a43cc09abc6c060524bb4aaf962e77edb2b5dd26ccca30a5f48`, confirmando que no se alteró ese entorno. Se indicó retirar cada `error()` temporal mediante un commit específico. No se conserva el log completo de cada llamada de rollback, pero los resultados, IDs y salud se verificaron desde Jenkins y Docker/Actuator.
+
+Limitaciones: `post failure` no cubre automáticamente `ABORTED` o timeout; no existe un smoke test automático del contenedor restaurado; si falta la imagen local anterior no se puede recuperar mediante el procedimiento actual; no hay estrategia de cero downtime ni limpieza automática de un primer despliegue fallido sin imagen previa. Los `UP` de recuperación fueron comprobaciones manuales.
+
+### 6.23. Trivy — Preparación del escaneo de vulnerabilidades
+
+Trivy complementará SonarQube con un análisis de vulnerabilidades conocidas de los paquetes del sistema operativo y dependencias incluidas en la imagen. Se ha preparado su ejecución mediante contenedores, sin instalar Trivy directamente en Windows ni mantener un servicio persistente.
+
+#### 6.23.1. Comprobación de la versión
+
+```powershell
+docker run --rm aquasec/trivy:0.77.0 --version
+```
+
+Resultado comprobado: `Version: 0.77.0`.
+
+#### 6.23.2. Servicio Docker Compose bajo demanda
+
+Se añadió al Compose el servicio `trivy` con perfil `tools`, socket Docker y caché persistente (configuración completa en Puesta en marcha). No requiere puertos, `container_name` ni política de reinicio. El perfil evita arrancarlo por defecto; se ejecuta explícitamente con `run --rm`.
+
+```powershell
+docker compose run --rm trivy --version
+```
+
+Resultado comprobado:
+
+```text
+Volume jenkins-ci-cd-playground_trivy_cache Created
+Version: 0.77.0
+```
+
+El socket permite consultar el motor compartido y es un acceso privilegiado, también para Trivy. El volumen `trivy_cache` está destinado a reutilizar las bases de datos y la caché. Se ha comprobado su creación, no la descarga de la base de datos.
+
+#### 6.23.3. Primer análisis (pendiente de ejecución)
+
+Próximo paso desde la raíz del proyecto en PowerShell:
+
+```powershell
+$image = docker inspect --format '{{.Image}}' playground-staging
+docker compose run --rm trivy image --image-src docker --scanners vuln $image
+```
+
+El objetivo es analizar primero todas las severidades, interpretar CVE, versiones instaladas y versiones corregidas, y posteriormente definir una política de bloqueo. No se dispone aún de un informe, no se han definido umbrales de severidad y no se ha integrado Trivy en el Jenkinsfile. La rama `Security Scan` sigue ejecutando `sleep 3`. Si se decide invocar Compose desde Jenkins, se deberá incorporar y comprobar el plugin CLI de Compose y mantener consistente el nombre del proyecto y la caché compartida.
+
+### Estado de la fase 6
 
 | Comprobación | Estado |
 | --- | --- |
-| Dockerfile de Spring Boot y JAR ejecutable | ✅ Completado |
-| Imagen manual `1.0.0` y contenedor local | ✅ Comprobados |
-| Endpoint REST y Actuator en Docker | ✅ Comprobados manualmente |
-| Dockerfile.jenkins con CLI y Buildx | ✅ Completado |
-| Docker Compose, socket y GID | ✅ Configurados; construcción desde Jenkins confirmada |
-| Construcción automática y tags `1.0.32`, `1.0.33` | ✅ Comprobados |
-| Credencial GHCR y push desde Jenkins | ✅ SUCCESS |
-| Paquete GHCR privado | ✅ Confirmado |
-| Descarga autenticada | ✅ Confirmada por el usuario |
-| Despliegue real en staging y producción | ⏳ Pendiente; actualmente `echo` |
-| Smoke tests automáticos y rollback | ⏳ Pendientes |
-| Escaneo independiente de vulnerabilidades | ⏳ Simulado |
-| Limpieza robusta de autenticación y retención de imágenes | ⏳ Pendientes |
-
-El flujo de integración, validación y publicación de artefactos es real. La siguiente fase de entrega consistirá en desplegar una imagen ya publicada, comprobar Actuator automáticamente y disponer de un procedimiento de rollback. La publicación no sustituye un despliegue: el contenedor anterior no cambia al construir o subir una nueva versión.
-
+| Dockerfiles, CLI, Buildx y acceso al motor | ✅ |
+| Build versionado, push y pull autenticado de GHCR | ✅ |
+| Despliegue real local en staging y producción | ✅ |
+| Smoke tests automáticos de readiness | ✅ |
+| Promoción por digest con aprobación manual | ✅ |
+| Refactorización de cinco funciones | ✅ |
+| Rollback en ambos entornos: fallo, imagen restaurada y salud | ✅ |
+| Trivy bajo demanda en Compose, versión y volumen | ✅ |
+| Primer escaneo, política de seguridad y automatización en Jenkins | ⏳ |
+| Rollback en builds abortados, health automático de recuperación, retención y hardening | ⏳ |
 
 ## ⚠️ Consideraciones de seguridad y operación
 
@@ -1610,8 +1637,8 @@ El flujo de integración, validación y publicación de artefactos es real. La s
 - Los volúmenes persistentes contienen información sensible y deben protegerse y respaldarse según las necesidades del entorno. H2, HTTP interno y la desactivación de comprobaciones de Elasticsearch son decisiones exclusivas del laboratorio; no constituyen una configuración de producción.
 - Se han configurado políticas de retención (10 builds y artefactos de 5 builds), timeout y exclusión de ejecuciones concurrentes.
 - Los builds pueden lanzarse manualmente o mediante `pollSCM`. No hay webhook de GitHub; el webhook interno de SonarQube sí está configurado. Mantener la validación de URLs habilitada y permitir únicamente la IP privada necesaria de Jenkins.
-- El análisis de calidad y el bloqueo por Quality Gate son reales. La rama de análisis independiente de vulnerabilidades y los despliegues son simulados. La aprobación manual no sustituye los controles de acceso, la verificación de artefactos ni las estrategias de rollback.
-- La versión de build es independiente de la versión Maven y se utiliza como tag Docker. En un flujo de entrega real conviene promover la misma imagen, preferiblemente identificada por digest, entre entornos, en lugar de recompilarla.
+- El análisis de calidad y el bloqueo por Quality Gate son reales. Los despliegues son reales en el laboratorio y la recuperación ha sido probada. La rama de análisis independiente de vulnerabilidades sigue simulada; Trivy está preparado, no integrado. La aprobación manual no sustituye los controles de acceso ni las estrategias de recuperación robustas.
+- La versión de build es independiente de la versión Maven y se utiliza como tag Docker. Producción ya promociona la referencia por digest de staging sin recompilar. La retención de artefactos debe preservar el TXT del build que se quiera promocionar.
 - El acceso al socket Docker otorga un control equivalente al del administrador del motor. El GID `0` observado es específico del laboratorio; no es una configuración portátil ni de mínimo privilegio. En producción, utilizar agentes de construcción aislados y credenciales de alcance reducido.
 - El paquete GHCR es privado. Proteger y renovar el PAT de publicación; para despliegues usar una credencial de solo lectura cuando sea posible. No imprimir tokens, desactivar el trazado durante el login y garantizar la limpieza de la autenticación incluso si falla el push.
 - `buildDiscarder` no elimina imágenes Docker locales ni versiones de GHCR. Definir políticas independientes de retención sin eliminar imágenes necesarias para rollback. Las etiquetas de imágenes base son mutables; fijar versiones o digests cuando se requiera reproducibilidad.
@@ -1637,9 +1664,13 @@ El flujo de integración, validación y publicación de artefactos es real. La s
 - [x] Publicar imágenes en GHCR privado y comprobar su descarga autenticada.
 - [ ] Garantizar logout y limpieza de credenciales incluso en caso de fallo; gestionar retención de imágenes.
 - [ ] Practicar webhooks de GitHub, Multibranch Pipelines y agentes independientes.
-- [ ] Automatizar el despliegue real en `staging` utilizando la imagen publicada.
-- [ ] Ejecutar smoke tests con Actuator desde el pipeline y practicar rollback.
-- [ ] Promover la misma imagen a producción con aprobación manual.
+- [x] Automatizar el despliegue real en `staging` utilizando la imagen publicada.
+- [x] Ejecutar smoke tests con Actuator desde el pipeline y verificar rollback en ambos entornos.
+- [x] Promover la misma imagen a producción por digest con aprobación manual.
+- [x] Extraer cinco funciones reutilizables y verificar los fallos controlados tras la refactorización.
+- [x] Configurar Trivy 0.77.0 en Compose bajo demanda y verificar su versión.
+- [ ] Ejecutar el primer escaneo, definir el Security Gate e integrar Trivy en Jenkins.
+- [ ] Cubrir builds abortados y comprobar automáticamente la salud tras rollback.
 - [ ] Explorar despliegues en Kubernetes mediante Helm.
 
 ## 👨‍💻 Autor

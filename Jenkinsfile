@@ -1,4 +1,26 @@
 // Jenkins CI/CD Playground - Declarative Pipeline
+
+String getPreviousImage(String containerName) {
+
+    String imageId = ''
+
+    // withEnv Permite definir variables de entorno temporalmente dentro de un bloque de Jenkins.
+    withEnv(["TARGET_CONTAINER=${containerName}"]) {
+        imageId = sh(
+            script: '''
+                CONTAINER_ID=$(docker container ls -aq --filter "name=^/$TARGET_CONTAINER$")
+
+                if [ -n "$CONTAINER_ID" ]; then
+                    docker inspect --format '{{.Image}}' "$CONTAINER_ID"
+                fi
+            ''',
+            returnStdout: true
+        ).trim()
+    }
+
+    return imageId
+}
+
 pipeline {
     agent any
 
@@ -205,19 +227,8 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Staging] <<<<<<<<<<<<<<< "
-
                 script {
-                    env.PREVIOUS_STAGING_IMAGE = sh(
-                        script: '''
-                            CONTAINER_ID=$(docker container ls -aq --filter 'name=^/playground-staging$')
-
-                            if [ -n "$CONTAINER_ID" ]; then
-                                docker inspect --format '{{.Image}}' "$CONTAINER_ID"
-                            fi
-                        ''',
-                        returnStdout: true
-                    ).trim()
-
+                    env.PREVIOUS_STAGING_IMAGE = getPreviousImage('playground-staging')
                     echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
                 }
 
@@ -352,25 +363,13 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Production] <<<<<<<<<<<<<<< "
-
                 input message: "Promote staging build #${params.STAGING_BUILD_NUMBER} to production?\nImage: ${env.PROMOTED_IMAGE}",
                       ok: 'Deploy'
-
                 echo "Deploying ${env.PROMOTED_IMAGE} to production"
 
                 script {
-                    env.PREVIOUS_PRODUCTION_IMAGE = sh(
-                        script: '''
-                            CONTAINER_ID=$(docker container ls -aq --filter 'name=^/playground-production$')
-
-                            if [ -n "$CONTAINER_ID" ]; then
-                                docker inspect --format '{{.Image}}' "$CONTAINER_ID"
-                            fi
-                        ''',
-                        returnStdout: true
-                    ).trim()
-
-                    echo "Previous production image: ${env.PREVIOUS_PRODUCTION_IMAGE}"
+                    env.PREVIOUS_STAGING_IMAGE = getPreviousImage('playground-staging')
+                    echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
                 }
 
                 withCredentials([

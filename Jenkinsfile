@@ -79,6 +79,11 @@ pipeline {
         }
 
         stage('Compile') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Compile] <<<<<<<<<<<<<<< "
                 sh 'mvn clean compile'
@@ -86,13 +91,23 @@ pipeline {
         }
 
         stage('Test') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
-                echo " >>>>>>>>>>>>>>> STAGE: [Build test] <<<<<<<<<<<<<<< "
+                echo " >>>>>>>>>>>>>>> STAGE: [Test] <<<<<<<<<<<<<<< "
                 sh 'mvn test'
             }
         }
 
         stage('Quality Checks') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
 
             failFast true //Si falla una rama la otra se interrumpe
 
@@ -120,6 +135,11 @@ pipeline {
         }
 
         stage('Quality Gate') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Quality Gate] <<<<<<<<<<<<<<< "
                 timeout(time: 5, unit: 'MINUTES') {
@@ -129,6 +149,11 @@ pipeline {
         }
 
         stage('Package') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Package] <<<<<<<<<<<<<<< "
                 sh 'mvn package -DskipTests'
@@ -136,6 +161,11 @@ pipeline {
         }
 
         stage('Build Docker Image') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Build Docker Image] <<<<<<<<<<<<<<< "
                 sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
@@ -143,6 +173,11 @@ pipeline {
         }
 
         stage('Push Docker Image') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
+                }
+            }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Push Docker Image] <<<<<<<<<<<<<<< "
                 withCredentials([
@@ -318,10 +353,10 @@ pipeline {
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Production] <<<<<<<<<<<<<<< "
 
-                input message: 'Do you approve the production deployment?',
+                input message: "Promote staging build #${params.STAGING_BUILD_NUMBER} to production?\nImage: ${env.PROMOTED_IMAGE}",
                       ok: 'Deploy'
 
-                echo "Deploying ${env.APP_NAME}:${env.APP_VERSION} to production"
+                echo "Deploying ${env.PROMOTED_IMAGE} to production"
 
                 script {
                     env.PREVIOUS_PRODUCTION_IMAGE = sh(
@@ -358,7 +393,7 @@ pipeline {
 
                         echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
-                        docker pull "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        docker pull "$PROMOTED_IMAGE"
                     '''
                 }
 
@@ -374,7 +409,7 @@ pipeline {
                     docker run -d \
                         --name playground-production \
                         -p 127.0.0.1:8086:8080 \
-                        "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
+                        "$PROMOTED_IMAGE"
                 '''
             }
         }
@@ -408,12 +443,20 @@ pipeline {
 
     post {
         always {
-            junit 'target/surefire-reports/*.xml'
+            script {
+                    if (params.DEPLOY_ENV != 'production') {
+                        junit 'target/surefire-reports/*.xml'
+                    }
+                }
         }
 
         success {
-            archiveArtifacts artifacts: 'target/*.jar',
-                             fingerprint: true
+            script {
+                    if (params.DEPLOY_ENV != 'production') {
+                        archiveArtifacts artifacts: 'target/*.jar',
+                                         fingerprint: true
+                    }
+                }
         }
 
         failure {

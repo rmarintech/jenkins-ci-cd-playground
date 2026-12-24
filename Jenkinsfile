@@ -292,6 +292,29 @@ pipeline {
                 }
             }
         }
+
+        stage('Production Smoke Test') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'production'
+                }
+            }
+            steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Production Smoke Test] <<<<<<<<<<<<<<< "
+                sh '''
+                    docker run --rm \
+                        --network container:playground-production \
+                        curlimages/curl:8.24.0 \
+                        --fail \
+                        --retry 15 \
+                        --retry-connrefused \
+                        --retry-delay 2 \
+                        --max-time 5 \
+                        http://127.0.0.1:8080/actuator/health/readiness
+                '''
+            }
+        }
+
     }
 
     post {

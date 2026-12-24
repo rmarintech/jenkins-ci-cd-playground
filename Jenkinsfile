@@ -29,6 +29,12 @@ pipeline {
             choices: ['development', 'staging', 'production'],
             description: 'Select the deployment environment'
         )
+        string(
+            name: 'STAGING_BUILD_NUMBER',
+            defaultValue: '',
+            description: 'Staging build number to promote to production',
+            trim: true
+        )
     }
 
     environment {
@@ -268,6 +274,38 @@ pipeline {
 
                 archiveArtifacts artifacts: 'validated-staging-image.txt',
                                  fingerprint: true
+            }
+        }
+
+        stage('Retrieve Validated Staging Image') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'production'
+                }
+            }
+            steps {
+
+                echo " >>>>>>>>>>>>>>> STAGE: [Retrieve Validated Staging Image] <<<<<<<<<<<<<<< "
+                script {
+                    if (!(params.STAGING_BUILD_NUMBER ==~ /[1-9][0-9]*/)) {
+                        error('A valid staging build number is required')
+                    }
+                }
+
+                copyArtifacts(
+                    projectName: env.JOB_NAME,
+                    selector: specific(params.STAGING_BUILD_NUMBER),
+                    filter: 'validated-staging-image.txt',
+                    fingerprintArtifacts: true
+                )
+
+                script {
+                    env.PROMOTED_IMAGE = readFile(
+                        'validated-staging-image.txt'
+                    ).trim()
+
+                    echo "Image selected for promotion: ${env.PROMOTED_IMAGE}"
+                }
             }
         }
 

@@ -283,24 +283,68 @@ pipeline {
                 }
             }
             steps {
-                echo " >>>>>>>>>>>>>>> STAGE: [Trivy Security Scan] <<<<<<<<<<<<<<< "
-                sh '''
-                    docker compose -p jenkins-ci-cd-playground run --rm --no-deps -T trivy image \
-                        --image-src docker \
-                        --scanners vuln \
-                        --format table \
-                        --exit-code 0 \
-                        "$APP_NAME:$APP_VERSION" > trivy-report.txt
+                    echo " >>>>>>>>>>>>>>> STAGE: [Trivy Security Scan] <<<<<<<<<<<<<<< "
 
-                    cat trivy-report.txt
-                '''
-            }
-            post {
-                always {
-                    archiveArtifacts artifacts: 'trivy-report.txt',
-                                     fingerprint: true
+                    sh '''
+                        docker compose -p jenkins-ci-cd-playground run --rm --no-deps -T trivy image \
+                            --image-src docker \
+                            --scanners vuln \
+                            --format json \
+                            --exit-code 0 \
+                            "$APP_NAME:$APP_VERSION" > trivy-report.json
+                    '''
+                }
+                post {
+                    success {
+                        archiveArtifacts artifacts: 'trivy-report.json',
+                                         fingerprint: true
+                    }
+                }
+        }
+
+        stage('Security Gate') {
+            when {
+                expression {
+                    params.DEPLOY_ENV != 'production'
                 }
             }
+             steps {
+                    echo " >>>>>>>>>>>>>>> STAGE: [Security Gate] <<<<<<<<<<<<<<< "
+
+                    script {
+                        def report = readJSON file: 'trivy-report.json',
+                                              returnPojo: true
+
+                        if (!(report.Results instanceof List) || report.Results.isEmpty()) {
+                            error('Invalid or empty Trivy report')
+                        }
+
+                        int high = 0
+                        int critical = 0
+
+                        for (def result : report.Results) {
+                            for (def vulnerability : (result.Vulnerabilities ?: [])) {
+
+                                if (vulnerability.Severity == 'HIGH') {
+                                    high++
+                                }
+
+                                if (vulnerability.Severity == 'CRITICAL') {
+                                    critical++
+                                }
+                            }
+                        }
+
+                        echo "HIGH vulnerabilities: ${high}"
+                        echo "CRITICAL vulnerabilities: ${critical}"
+
+                        if (high > 0 || critical > 0) {
+                            error("Security Gate FAILED: HIGH=${high}, CRITICAL=${critical}")
+                        }
+
+                        echo 'Security Gate PASSED'
+                    }
+                }
         }
 
         stage('Push Docker Image') {

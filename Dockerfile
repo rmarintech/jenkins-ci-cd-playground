@@ -1,5 +1,5 @@
-# Imagen base con Java 21 JRE
-FROM eclipse-temurin:21-jre
+# Imagen base con Java 21 JRE (Ubuntu 24.04 LTS)
+FROM eclipse-temurin:21-jre-noble
 
 # Update base image system packages to address vulnerabilities
 RUN apt-get update \

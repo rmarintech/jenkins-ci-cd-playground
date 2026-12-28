@@ -98,7 +98,9 @@ void rollback(String containerName, String previousImage, int port) {
 
     deployContainer(containerName, previousImage, port)
 
-    echo "Previous container ${containerName} restored"
+    smokeTest(containerName)
+
+    echo "Rollback completed successfully for ${containerName}"
 }
 
 
@@ -508,6 +510,9 @@ pipeline {
                 echo " >>>>>>>>>>>>>>> Comprobar que la aplicación está disponible en staging y archivar el digest de la imagen validada."
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
+
+                     error('Simulated deployment failure')
+
                     smokeTest('playground-staging')
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }

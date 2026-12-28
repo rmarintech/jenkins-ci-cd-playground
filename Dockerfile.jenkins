@@ -9,3 +9,6 @@ COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/
 
 # Incorporar Docker Compose para gestionar y ejecutar servicios
 COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
+# Ejecutar Jenkins como usuario no root
+USER jenkins

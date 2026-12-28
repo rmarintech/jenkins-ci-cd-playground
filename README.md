@@ -15,19 +15,22 @@
 ![GHCR](https://img.shields.io/badge/GHCR-Private%20package-181717?style=flat-square&logo=github&logoColor=white)
 ![CD](https://img.shields.io/badge/CD-Staging%20%2F%20Production-2496ED?style=flat-square)
 ![Rollback](https://img.shields.io/badge/Rollback-Verified-brightgreen?style=flat-square)
-![Trivy](https://img.shields.io/badge/Trivy-0.77.0%20%28CLI%20verified%29-1904DA?style=flat-square)
+![Trivy](https://img.shields.io/badge/Trivy-0.77.0-1904DA?style=flat-square)
+![Image Security Gate](https://img.shields.io/badge/Image%20Security%20Gate-Passed-brightgreen?style=flat-square)
+![Source Security Gate](https://img.shields.io/badge/Source%20Security%20Gate-Passed-brightgreen?style=flat-square)
+![Healthchecks](https://img.shields.io/badge/Healthchecks-Verified-brightgreen?style=flat-square)
 
 Proyecto para profundizar en **integración continua y entrega continua (CI/CD)** mediante Jenkins, utilizando una aplicación Java desarrollada con Spring Boot como base para los ejercicios de compilación, testing, empaquetado, publicación de imágenes, despliegue automatizado, promoción entre entornos y recuperación ante fallos.
 
 El laboratorio se desarrolla de forma incremental. En la primera etapa se ha instalado Jenkins con Docker, configurado un entorno de compilación y creado un **Freestyle Job** integrado con GitHub y Maven. Se han comprobado tanto los builds exitosos como los fallidos, la publicación de informes JUnit y el archivado de artefactos con fingerprints.
 
-La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. La tercera etapa incorpora **SonarQube Community Build, SonarScanner for Maven y JaCoCo**, con un Quality Gate obligatorio antes del empaquetado. Se ha comprobado tanto el bloqueo del pipeline por cobertura insuficiente como su recuperación al alcanzar el **100 % de cobertura de líneas (5/5)**. La rama independiente de vulnerabilidades sigue siendo simulada en Jenkins.
+La segunda etapa traslada la configuración al repositorio mediante un **Declarative Pipeline** (`Jenkinsfile`). Actualmente el pipeline integra compilación, testing, publicación de resultados, archivado de artefactos, parámetros de ejecución, etapas condicionales, aprobación manual, ejecución paralela, credenciales y ejecución automática al detectar cambios en GitHub. La tercera etapa incorpora **SonarQube Community Build, SonarScanner for Maven y JaCoCo**, con un Quality Gate obligatorio antes del empaquetado. Se ha comprobado tanto el bloqueo del pipeline por cobertura insuficiente como su recuperación al alcanzar el **100 % de cobertura de líneas (5/5)**. La rama de seguridad inicialmente simulada se ha sustituido por Trivy Filesystem en la fase 6.24.
 
-La cuarta etapa incorpora la contenerización de Spring Boot, una imagen personalizada de Jenkins con Docker CLI y Buildx, el acceso al Docker Engine de Docker Desktop y la construcción, etiquetado y publicación automática de imágenes en **GitHub Container Registry (GHCR)**. Se ha comprobado también la descarga autenticada del paquete privado.
+La cuarta etapa incorpora la contenerización de Spring Boot, una imagen personalizada de Jenkins con Docker CLI, Buildx y Compose, el acceso al Docker Engine de Docker Desktop y la construcción, etiquetado y publicación automática de imágenes en **GitHub Container Registry (GHCR)**. Se ha comprobado también la descarga autenticada del paquete privado.
 
 La fase de entrega continua despliega contenedores reales en dos entornos locales (`staging` y `production`), verifica su disponibilidad con Actuator, conserva el digest de la imagen validada y permite promocionarla a producción sin recompilar, previa aprobación manual. Los rollbacks de ambos entornos se han probado antes y después de extraer cinco funciones reutilizables del Jenkinsfile.
 
-**Estado actual:** fases 1–5 completadas; fase 6.22 completada y fase 6.23 iniciada. Despliegues normales `SUCCESS`, promoción con identidad de imagen comprobada, fallos controlados `FAILURE` con restauración de la imagen anterior y Actuator `UP`. Trivy 0.77.0 configurado como servicio bajo demanda en Compose y versión verificada; primer escaneo de vulnerabilidades e integración en Jenkins pendientes. Última cobertura comprobada: 100 %; Quality Gate superado. Los badges reflejan resultados históricos comprobados, no métricas dinámicas. Los entornos son locales, no infraestructura productiva real.
+**Estado actual:** fases 1–5 y 6.1–6.24 completadas. Despliegues locales en staging y producción, promoción por digest y rollback comprobados. Trivy 0.77.0 integrado con dos análisis complementarios y dos Security Gates que consumen sus respectivos informes JSON archivados. Se ha verificado el bloqueo por vulnerabilidades HIGH, configuraciones inseguras y secretos ficticios, y la recuperación del pipeline a `SUCCESS` sin relajar las políticas. Últimos resultados de gates comunicados: 0 secretos, 0 configuraciones HIGH/CRITICAL y 0 vulnerabilidades de imagen HIGH/CRITICAL. HEALTHCHECK de Jenkins y aplicación de staging comprobados en verde. Última cobertura comunicada: 100 %; Quality Gate superado. Los badges reflejan resultados históricos comprobados, no métricas dinámicas. Los entornos son locales, no infraestructura productiva real. Próxima fase: 6.25, robustez del pipeline.
 
 ## 🛠️ Tecnologías
 
@@ -39,8 +42,8 @@ La fase de entrega continua despliega contenedores reales en dos entornos locale
 | Jenkins LTS | Automatización de builds y CI/CD |
 | Docker Compose | Infraestructura local de Jenkins, SonarQube y Trivy bajo demanda |
 | Docker Engine / Docker Desktop | Construcción y ejecución de contenedores |
-| Docker CLI y Buildx | Construcción y publicación de imágenes desde Jenkins |
-| Eclipse Temurin 21 JRE | Imagen base de ejecución de Spring Boot |
+| Docker CLI, Buildx y Compose | Construcción y publicación de imágenes desde Jenkins |
+| Eclipse Temurin 21 JRE (Ubuntu Noble) | Imagen base de ejecución de Spring Boot |
 | GitHub Container Registry (GHCR) | Almacenamiento y distribución de imágenes Docker privadas |
 | Maven 3.9.16 | Compilación, ejecución de tests y empaquetado |
 | JUnit 5 | Tests de la aplicación |
@@ -52,7 +55,9 @@ La fase de entrega continua despliega contenedores reales en dos entornos locale
 | Git y GitHub | Control de versiones y origen del código fuente |
 | Copy Artifact | Recuperación del digest archivado en un build de staging |
 | curlimages/curl:8.24.0 | Smoke tests desde un contenedor temporal |
-| Trivy 0.77.0 | Herramienta de análisis de vulnerabilidades preparada; escaneo pendiente |
+| Trivy 0.77.0 | Análisis de vulnerabilidades de imágenes, secretos y configuraciones del repositorio |
+| Pipeline Utility Steps | Lectura de informes JSON mediante `readJSON` |
+| Docker HEALTHCHECK | Comprobación periódica del estado de Jenkins y la aplicación |
 
 ## 📚 Evolución del proyecto
 
@@ -64,7 +69,9 @@ La fase de entrega continua despliega contenedores reales en dos entornos locale
 | 4 | Declarative Pipeline, parámetros, paralelismo, credenciales y triggers | ✅ Completada |
 | 5 | SonarQube, Quality Profiles, Quality Gates y JaCoCo | ✅ Completada |
 | 6 | Docker, GHCR, despliegue, promoción, rollback y refactorización | ✅ Hasta 6.22; promoción y rollback verificados |
-| 6.23 | Trivy y análisis independiente de vulnerabilidades | 🚧 Servicio Compose y versión verificados; escaneo e integración pendientes |
+| 6.23 | Trivy Image Scan y Security Gate | ✅ Integrados; bloqueo y correcciones verificados |
+| 6.24 | Trivy Filesystem, SourceCode Security Gate y HEALTHCHECK | ✅ Controles y comprobaciones de salud verificados |
+| 6.25 | Robustez del pipeline | ⏳ Pendiente |
 
 ## 🏗️ Arquitectura actual
 
@@ -78,30 +85,39 @@ flowchart LR
             W --> SC[JUnit, JaCoCo y SonarScanner]
             SC --> SQ[SonarQube Community Build]
             SQ -->|Quality Gate y webhook| J
-            J --> CLI[Docker CLI y Buildx]
-            J --> A[Artefactos JAR y digest validado]
+            W -->|git archive por stdin| TS[Trivy Filesystem]
+            J --> CLI[Docker CLI, Buildx y Compose]
+            TS -->|JSON por stdout| G[Security Gates Groovy]
+            TI[Trivy Image] -->|JSON por stdout| G
+            G --> J
+            TS --> CACHE[(trivy_cache)]
+            TI --> CACHE
+            J --> A[Artefactos JAR, informes JSON y digest]
             A --> V[(jenkins_data)]
-            TR[Trivy bajo demanda] --> CACHE[(trivy_cache)]
         end
         CLI -->|Socket Docker| ENG[Docker Engine]
-        TR -.->|Socket Docker: escaneo pendiente| ENG
+        TI -->|Socket Docker| ENG
         ENG --> IMG[Imágenes locales]
         ENG --> ST[playground-staging: 8085]
         ENG --> PR[playground-production: 8086]
-        ENG --> APP[Contenedor manual: 8084]
         ST -->|Readiness| CURL[Contenedor temporal curl]
         PR -->|Readiness| CURL
+        ENG -.->|HEALTHCHECK| J
+        ENG -.->|HEALTHCHECK liveness| ST
+        ENG -.->|HEALTHCHECK liveness en nuevas imágenes| PR
     end
     J -->|pollSCM| GH
     GH -->|Checkout| W
-    IMG -->|Push autenticado| REG[GHCR privado]
+    IMG -->|Push tras superar gates| REG[GHCR privado]
     REG -->|Pull autenticado| ENG
     A -->|Copy Artifact y aprobación| J
 ```
 
-Jenkins descarga el código de `main`, compila y valida la aplicación en el nodo integrado. Los builds de `development` y `staging` construyen y publican imágenes versionadas en GHCR. Staging despliega por tag, comprueba readiness y archiva una referencia por digest. Producción recupera el digest de un build concreto de staging, solicita aprobación y despliega esa imagen sin reconstruirla. En caso de fallo de despliegue o smoke test, se intenta restaurar la imagen local anterior del entorno afectado.
+Jenkins descarga el código de `main`, compila y ejecuta los tests. SonarQube y Trivy Filesystem analizan en paralelo la calidad y seguridad del repositorio. Tras superar ambos gates se empaqueta el JAR, se construye la imagen y se analiza con Trivy Image. Solo se publica en GHCR si supera el Image Security Gate.
 
-Jenkins y SonarQube son servicios persistentes de Compose; Trivy se ejecuta bajo demanda. Los contenedores de aplicación se gestionan desde el pipeline mediante Docker CLI y no forman parte del Compose de infraestructura. Todos comparten Docker Engine. No se ha configurado un webhook de GitHub: se utiliza `pollSCM`.
+Staging despliega por tag, comprueba readiness y archiva una referencia por digest. Producción recupera el digest de un build concreto de staging, solicita aprobación y despliega esa imagen sin reconstruirla. En caso de fallo de despliegue o smoke test, se intenta restaurar la imagen local anterior del entorno afectado.
+
+Jenkins y SonarQube son servicios persistentes de Compose; los dos servicios Trivy se ejecutan bajo demanda y comparten la caché. El de código fuente no monta el socket Docker. Los contenedores de aplicación se gestionan desde el pipeline mediante Docker CLI y no forman parte del Compose de infraestructura. Se utiliza `pollSCM`, no un webhook de GitHub.
 
 ## 💡 Conceptos fundamentales de Jenkins
 
@@ -202,6 +218,14 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - trivy_cache:/root/.cache/
 
+  trivy-mysourcecode:
+    # Análisis del código fuente sin acceso al Docker Engine
+    image: aquasec/trivy:0.77.0
+    profiles:
+      - tools
+    volumes:
+      - trivy_cache:/root/.cache/
+
 volumes:
   jenkins_data:
     name: jenkins-ci-cd-playground_jenkins_data
@@ -213,7 +237,7 @@ volumes:
 
 | Elemento | Función |
 | --- | --- |
-| `jenkins-playground:docker-cli` | Imagen personalizada basada en `jenkins/jenkins:lts-jdk21`, con Docker CLI y Buildx. |
+| `jenkins-playground:docker-cli` | Imagen personalizada basada en `jenkins/jenkins:lts-jdk21`, con Docker CLI, Buildx y Compose. |
 | `Dockerfile.jenkins` | Receta de construcción de la imagen de Jenkins. |
 | `/var/run/docker.sock` | Socket del motor Docker compartido; concede acceso de alto privilegio. |
 | `group_add: "0"` | Grupo suplementario correspondiente al GID del socket observado en este equipo. |
@@ -225,7 +249,8 @@ volumes:
 | `127.0.0.1:9000:9000` | Publica SonarQube únicamente en el equipo local. |
 | `sonarqube_data`, `sonarqube_extensions`, `sonarqube_logs` | Persistencia de datos, extensiones y logs de SonarQube. |
 | `SONAR_ES_BOOTSTRAP_CHECKS_DISABLE` | Desactiva comprobaciones de arranque de Elasticsearch para el laboratorio local. |
-| `trivy` / perfil `tools` | Herramienta temporal, no se inicia por defecto con Compose. |
+| `trivy` / perfil `tools` | Análisis temporal de imágenes mediante el socket Docker. |
+| `trivy-mysourcecode` / perfil `tools` | Análisis temporal del repositorio sin acceso al socket Docker. |
 | `trivy_cache` | Volumen para reutilizar las bases de datos y la caché de Trivy. |
 
 El nombre explícito del volumen corresponde al volumen comprobado durante el laboratorio. El fichero Compose definitivo del repositorio es la referencia para el arranque; este ejemplo documenta la configuración utilizada, no una inspección de la última revisión del fichero.
@@ -273,6 +298,7 @@ No incluir la contraseña inicial ni las credenciales de administración en el r
 | Timestamper | Marcas temporales de los logs. |
 | SonarQube Scanner for Jenkins | Conexión con SonarQube, `withSonarQubeEnv` y `waitForQualityGate`. |
 | Copy Artifact | Recuperar `validated-staging-image.txt` de un build concreto de staging. |
+| Pipeline Utility Steps | Leer los informes JSON de Trivy con `readJSON`, instalado para los Security Gates. |
 
 Se ha utilizado la instalación de plugins sugeridos. Git, JUnit y la configuración de pipelines forman parte del entorno de trabajo del laboratorio; no se ha comprobado individualmente el inventario completo de plugins ni sus versiones. En la fase 5 se instaló explícitamente SonarQube Scanner desde **Manage Jenkins → Plugins → Available plugins** y se reinició Jenkins.
 
@@ -700,7 +726,7 @@ Finished: FAILURE
 
 No se conservó el fragmento del log que confirmaría la interrupción anticipada de `Security Scan`. Después se restauraron ambos `sleep 3`, manteniendo `failFast true`, y se recuperó el estado `SUCCESS`.
 
-Este ejemplo corresponde a la fase 4. En la fase 5 se sustituyó `Code Quality` por el análisis real de SonarQube; `Security Scan` sigue siendo una simulación.
+Este ejemplo corresponde a la fase 4. En la fase 5 se sustituyó `Code Quality` por el análisis real de SonarQube; `Security Scan` fue inicialmente una simulación y se sustituyó en la fase 6.24 por `SourceCode Security Scan` real.
 
 ### 4.11. Gestión de credenciales (`Credentials`)
 
@@ -784,14 +810,21 @@ flowchart TD
     I --> D{DEPLOY_ENV}
     D -->|development o staging| B[Compile y Test]
     B --> Q{Quality Checks - parallel}
-    Q --> CQ[SonarScanner for Maven]
-    Q --> SS[Security Scan - simulado]
+    Q --> CQ[Code Quality - SonarQube]
+    Q --> SS[SourceCode Security Scan - Trivy fs]
+    SS --> SA[Archivar trivy-mysourcecode-report.json]
     CQ --> G{Quality Gate}
-    SS --> G
-    G -->|OK| P[Package]
+    SA --> G
+    G -->|OK| SG{SourceCode Security Gate}
+    SG -->|OK| P[Package]
     G -->|ERROR| F[FAILURE]
-    P --> BI[Build Docker Image]
-    BI --> PI[Push Docker Image - GHCR]
+    SG -->|Secretos o HIGH/CRITICAL| F
+    P --> BI[Build Docker Image con pull]
+    BI --> IS[Trivy Security Scan - image]
+    IS --> IA[Archivar trivy-report.json]
+    IA --> IG{Security Gate de imagen}
+    IG -->|HIGH/CRITICAL| F
+    IG -->|OK| PI[Push Docker Image - GHCR]
     PI --> E{Entorno}
     E -->|development| OK[SUCCESS]
     E -->|staging| ST[Deploy to Staging]
@@ -812,7 +845,9 @@ flowchart TD
     RP --> F
 ```
 
-Las etapas de compilación, tests, calidad, empaquetado, construcción y publicación de imagen se omiten en `production`. Los builds de `development` y `staging` publican JUnit en `post always` y archivan el JAR en `post success`. Producción no genera estos artefactos. El rollback se ejecuta en `post failure` cuando el indicador del entorno está activo; la recuperación no transforma el resultado original `FAILURE` en `SUCCESS`. El diagrama resume el flujo principal y no representa todos los posibles fallos de infraestructura.
+Las etapas de compilación, tests, calidad, seguridad, empaquetado, construcción y publicación se omiten en `production`: se promociona una imagen previamente validada. Los builds de `development` y `staging` publican JUnit en `post always` y archivan el JAR en `post success`. Los informes Trivy se archivan tras cada escaneo exitoso, antes del gate correspondiente; por ello se conservan también cuando el gate bloquea el build. Producción no genera estos artefactos.
+
+Cada etapa ejecutable incluye un mensaje `echo` con su nombre y una breve explicación de su objetivo. El rollback se ejecuta en `post failure` cuando el indicador del entorno está activo; la recuperación no transforma el resultado original `FAILURE` en `SUCCESS`. El diagrama resume el flujo principal y no representa todos los posibles fallos de infraestructura.
 
 ### 4.14. Resultados y conceptos practicados
 
@@ -934,7 +969,7 @@ stage('Code Quality') {
 - `withSonarQubeEnv` proporciona al scanner la configuración y las credenciales gestionadas por Jenkins y vincula la tarea de análisis al build.
 - El plugin Maven se solicita mediante sus coordenadas completas y una versión fija. No se necesita instalar SonarScanner CLI ni añadir este plugin al `pom.xml`.
 - Se ejecuta después de `Compile` y `Test`, con las clases compiladas y, posteriormente, el informe XML de JaCoCo disponibles.
-- La rama paralela `Security Scan` conserva `sleep 3`: no realiza un escaneo independiente de vulnerabilidades.
+- En esta fase histórica la rama paralela `Security Scan` conservaba `sleep 3`; posteriormente se sustituyó por Trivy Filesystem (fase 6.24).
 
 El build #23 terminó correctamente y mostró el indicador **Analyzed by SonarQube**. El primer dashboard presentó los siguientes resultados:
 
@@ -1145,7 +1180,7 @@ Al pulsar el número de reglas activas se accede al catálogo, con descripción,
 | Integración de JaCoCo | ✅ Cobertura importada en SonarQube |
 | Mejora de cobertura del 60 % al 100 % | ✅ Comprobada |
 | Último estado comunicado del pipeline | ✅ SUCCESS |
-| Escaneo independiente de dependencias vulnerables | ⏳ Simulado, pendiente de integrar |
+| Escaneo independiente de dependencias vulnerables | ✅ Integrado posteriormente mediante Trivy Image (fase 6.23) |
 | Despliegue real | ✅ Implementado posteriormente en la fase 6 |
 
 ## 🐳 Fase 6 — Docker, GHCR y entrega continua
@@ -1154,11 +1189,16 @@ En esta fase se ha transformado el JAR en una imagen Docker ejecutable, preparad
 
 ### 6.1. Dockerfile de la aplicación
 
-En la raíz del repositorio se creó `Dockerfile`:
+En la raíz del repositorio se creó `Dockerfile`. Esta es la configuración funcional actual, incluyendo las mejoras de las fases 6.23 y 6.24 (comentarios resumidos):
 
 ```dockerfile
 # Imagen base con Java 21 JRE
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-noble
+
+# Actualizar paquetes del sistema operativo y eliminar índices APT
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
 
 # Directorio de trabajo dentro del contenedor
 WORKDIR /app
@@ -1171,17 +1211,23 @@ EXPOSE 8080
 # Ejecutar sin privilegios de root
 USER 10001
 
+# Comprobar liveness de la aplicación periódicamente
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl --fail --silent http://127.0.0.1:8080/actuator/health/liveness || exit 1
+
 ENTRYPOINT ["java", "-jar", "app.jar"]
 ```
 
 | Instrucción | Finalidad |
 | --- | --- |
 | `FROM` | Imagen base con Java 21 JRE, suficiente para ejecutar el JAR. |
+| `RUN` | Actualiza los paquetes APT y elimina los índices. |
 | `WORKDIR` | Directorio de trabajo `/app`. |
 | `COPY` | Copia el JAR ya empaquetado por Maven desde el contexto de construcción. |
 | `EXPOSE` | Documenta el puerto 8080; no lo publica en el host. |
 | `USER` | Ejecuta el proceso con UID 10001, no como root. |
-| `ENTRYPOINT` | Ejecuta la aplicación Spring Boot. |
+| `HEALTHCHECK` | Comprueba liveness dentro del contenedor. |
+| `ENTRYPOINT` | Ejecuta la aplicación Spring Boot en formato exec. |
 
 No se necesita compilar dentro de la imagen: Maven ya genera el artefacto antes de `docker build`. Los comentarios en Dockerfile empiezan con `#` en una línea propia. El patrón `target/*.jar` presupone un único JAR ejecutable coincidente.
 
@@ -1211,7 +1257,7 @@ Se comprobó que la aplicación se ejecuta de forma independiente, sin Maven ni 
 
 ### 6.3. Imagen personalizada de Jenkins
 
-El contenedor Jenkins original no estaba preparado para ejecutar comandos Docker. Se creó `Dockerfile.jenkins` para añadir el cliente Docker y Buildx a la imagen oficial:
+El contenedor Jenkins original no estaba preparado para ejecutar comandos Docker. Se creó `Dockerfile.jenkins` para añadir el cliente Docker y Buildx a la imagen oficial. Posteriormente se incorporaron Compose CLI, `USER jenkins` explícito y HEALTHCHECK. Configuración funcional actual:
 
 ```dockerfile
 FROM jenkins/jenkins:lts-jdk21
@@ -1219,12 +1265,18 @@ FROM jenkins/jenkins:lts-jdk21
 COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
 
 COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
+COPY --from=docker:cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+
+USER jenkins
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl --fail --silent --output /dev/null http://127.0.0.1:8080/login || exit 1
 ```
 
 | Fichero | Responsabilidad |
 | --- | --- |
 | `Dockerfile` | Construir la imagen de la aplicación Spring Boot. |
-| `Dockerfile.jenkins` | Construir la imagen del controller Jenkins con Docker CLI y Buildx. |
+| `Dockerfile.jenkins` | Construir la imagen del controller Jenkins con Docker CLI, Buildx y Compose. |
 | `docker-compose.yml` | Definir los servicios de infraestructura, sus volúmenes, puertos y permisos. |
 | `Jenkinsfile` | Orquestar CI, análisis, construcción y publicación de la aplicación. |
 
@@ -1251,7 +1303,7 @@ Se reutiliza el motor existente de Docker Desktop en lugar de ejecutar un segund
 flowchart TD
     PS[PowerShell / Docker Desktop] --> E[Docker Engine compartido]
     subgraph J[Contenedor Jenkins]
-        P[Jenkinsfile: docker build] --> C[Docker CLI y Buildx]
+        P[Jenkinsfile: docker build] --> C[Docker CLI, Buildx y Compose]
     end
     C --> S[/var/run/docker.sock/]
     S --> E
@@ -1295,12 +1347,12 @@ Después de `Package` se incorporó la etapa:
 ```groovy
 stage('Build Docker Image') {
     steps {
-        sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
+        sh 'docker build --pull -t "$APP_NAME:$APP_VERSION" .'
     }
 }
 ```
 
-Se reutilizan las variables `APP_NAME = 'jenkins-ci-cd-playground'` y `APP_VERSION = "1.0.${env.BUILD_NUMBER}"`. Para el build #32 se genera `jenkins-ci-cd-playground:1.0.32`. La versión del JAR Maven no cambia. El Quality Gate se ejecuta antes del empaquetado, por lo que un fallo de calidad impide alcanzar la construcción de la imagen.
+Se reutilizan las variables `APP_NAME = 'jenkins-ci-cd-playground'` y `APP_VERSION = "1.0.${env.BUILD_NUMBER}"`. Para el build #32 se genera `jenkins-ci-cd-playground:1.0.32`. La versión del JAR Maven no cambia. El Quality Gate y el SourceCode Security Gate se ejecutan antes del empaquetado. `--pull` solicita una versión actualizada de la imagen base; se añadió durante la corrección de vulnerabilidades. No garantiza por sí solo paquetes corregidos ni una reconstrucción sin caché.
 
 Resultados observados desde PowerShell:
 
@@ -1574,60 +1626,221 @@ Durante el fallo controlado de producción, staging conservó la nueva imagen `s
 
 Limitaciones: `post failure` no cubre automáticamente `ABORTED` o timeout; no existe un smoke test automático del contenedor restaurado; si falta la imagen local anterior no se puede recuperar mediante el procedimiento actual; no hay estrategia de cero downtime ni limpieza automática de un primer despliegue fallido sin imagen previa. Los `UP` de recuperación fueron comprobaciones manuales.
 
-### 6.23. Trivy — Preparación del escaneo de vulnerabilidades
+### 6.23. Trivy Image — Análisis de vulnerabilidades y Security Gate
 
-Trivy complementará SonarQube con un análisis de vulnerabilidades conocidas de los paquetes del sistema operativo y dependencias incluidas en la imagen. Se ha preparado su ejecución mediante contenedores, sin instalar Trivy directamente en Windows ni mantener un servicio persistente.
+Trivy complementa SonarQube con un análisis de los paquetes del sistema operativo y las dependencias incluidas en la imagen que se desplegará. No es un análisis de explotabilidad ni una garantía de ausencia de vulnerabilidades.
 
-#### 6.23.1. Comprobación de la versión
+#### 6.23.1–6.23.4. Preparación y primer informe
 
-```powershell
-docker run --rm aquasec/trivy:0.77.0 --version
+Se verificó `Version: 0.77.0` en un contenedor temporal y después en el servicio `trivy` de Compose. Se comprobó la creación del volumen `trivy_cache` y el primer análisis de staging mediante el Docker Engine local. El primer informe detectó 230 hallazgos de paquetes Ubuntu 26.04, 7 en el binario Go `/usr/bin/pebble` y 0 en `app/app.jar`. El recuento incluye hallazgos repetidos para distintos paquetes; no son necesariamente 237 CVE únicos.
+
+Se decidió trasladar los análisis posteriores a Jenkins para conservar la trazabilidad de cada ejecución, en lugar de repetir comandos manuales. Se incorporó el plugin Compose CLI a `Dockerfile.jenkins`, reconstruyendo únicamente Jenkins y manteniendo su volumen.
+
+#### 6.23.5–6.23.8. Integración y evaluación de un único informe JSON
+
+Inicialmente se generó un informe TXT archivado (build #71) y se planteó un segundo escaneo filtrado para bloquear. Se optimizó el flujo para realizar un solo análisis de la imagen y evaluar el mismo informe mediante `readJSON`, del plugin Pipeline Utility Steps.
+
+Dentro de `Trivy Security Scan`, después de `Build Docker Image`:
+
+```groovy
+sh '''
+    docker compose -p jenkins-ci-cd-playground run --rm --no-deps -T trivy image \
+        --image-src docker \
+        --scanners vuln \
+        --format json \
+        --exit-code 0 \
+        "$APP_NAME:$APP_VERSION" > trivy-report.json
+'''
 ```
 
-Resultado comprobado: `Version: 0.77.0`.
+| Parámetro | Finalidad |
+| --- | --- |
+| `-p jenkins-ci-cd-playground` | Mantiene el nombre del proyecto Compose y reutiliza su caché. |
+| `run --rm --no-deps -T` | Contenedor temporal, sin servicios dependientes ni TTY. |
+| `--image-src docker` | Consulta la imagen local en el motor compartido. |
+| `--scanners vuln` | Busca vulnerabilidades conocidas. |
+| `--format json` | Informe estructurado para su evaluación automática. |
+| `--exit-code 0` | No falla por hallazgos; los errores del escáner sí pueden fallar. |
+| `> trivy-report.json` | Redirige stdout al workspace de Jenkins. |
 
-#### 6.23.2. Servicio Docker Compose bajo demanda
+La etapa archiva `trivy-report.json` en `post success` con `fingerprint: true`. El `Security Gate` posterior lee el informe, comprueba que `Results` es una lista no vacía, recorre `Results[].Vulnerabilities` y cuenta las severidades HIGH y CRITICAL. Si alguno de los recuentos es mayor que cero, llama a `error()` y evita publicar en GHCR. Los hallazgos LOW y MEDIUM permanecen en el informe. Ambas etapas se omiten en producción.
 
-Se añadió al Compose el servicio `trivy` con perfil `tools`, socket Docker y caché persistente (configuración completa en Puesta en marcha). No requiere puertos, `container_name` ni política de reinicio. El perfil evita arrancarlo por defecto; se ejecuta explícitamente con `run --rm`.
-
-```powershell
-docker compose run --rm trivy --version
+```mermaid
+flowchart TD
+    B[Build Docker Image] --> T[Trivy image - un solo análisis]
+    T --> J[trivy-report.json]
+    J --> A[Archivar con fingerprint]
+    A --> G{Security Gate - readJSON}
+    G -->|HIGH o CRITICAL| F[FAILURE - no publicar]
+    G -->|Sin HIGH ni CRITICAL| P[Push Docker Image]
 ```
 
-Resultado comprobado:
+El primer bloqueo de la implementación JSON se comprobó con `Security Gate FAILED: HIGH=11, CRITICAL=0` y `Finished: FAILURE`. Se conserva el informe del escaneo anterior al gate, incluso en builds bloqueados por la política.
+
+#### 6.23.9–6.23.12. Remediación de vulnerabilidades
+
+| Cambio versionado | HIGH | CRITICAL | Resultado |
+| --- | ---: | ---: | --- |
+| Imagen original `eclipse-temurin:21-jre` | 11 | 0 | FAILURE |
+| `docker build --pull` | 11 | 0 | FAILURE |
+| Actualización de paquetes mediante APT | 5 | 0 | FAILURE |
+| Base `eclipse-temurin:21-jre-noble` conservando APT | 0 | 0 | SUCCESS |
+
+El informe intermedio identificó las cinco vulnerabilidades HIGH restantes en `stdlib` de Go 1.27.3, integrada en `/usr/bin/pebble`. Según el informe, Go 1.27.5 corrige esos cinco hallazgos. No correspondían a las dependencias Maven de la aplicación; instalar otra versión de Go no repara automáticamente un binario ya compilado. Se seleccionó una imagen Temurin basada en Ubuntu 24.04 LTS (Noble) y se mantuvo el JRE 21. El build pasó sin ignorar CVE ni relajar el gate. Los logs posteriores confirmaron `HIGH vulnerabilities: 0`, `CRITICAL vulnerabilities: 0` y `Security Gate PASSED`.
+
+`--pull` actualiza la referencia base si existe otra versión disponible; `apt-get upgrade` puede aplicar correcciones del sistema operativo, pero no garantiza una reconstrucción sin caché ni la ausencia futura de hallazgos. Para reproducibilidad estricta conviene fijar digests y actualizar de forma controlada. Las cifras son resultados de los builds del laboratorio, no una evaluación permanente de las imágenes base.
+
+### 6.24. Seguridad del repositorio y HEALTHCHECK
+
+#### 6.24.1–6.24.2. Trivy Filesystem y análisis offline de dependencias
+
+Se sustituyó la rama paralela simulada de `Quality Checks` por `SourceCode Security Scan`, manteniendo el análisis de SonarQube y `failFast true`. Se utiliza el servicio `trivy-mysourcecode`, sin socket Docker, y se comparte únicamente el volumen de caché de Trivy. Los dos servicios reutilizan la misma imagen, pero tienen distintos permisos; no son dos servidores permanentes.
+
+| Característica | Trivy Filesystem | Trivy Image |
+| --- | --- | --- |
+| Servicio Compose | `trivy-mysourcecode` | `trivy` |
+| Escáneres | `secret,misconfig` | `vuln` |
+| Entrada | Ficheros versionados del commit | Imagen Docker construida |
+| Socket Docker | No | Sí |
+| Momento | En paralelo con SonarQube | Después de construir la imagen |
+| Informe | `trivy-mysourcecode-report.json` | `trivy-report.json` |
+
+Jenkins y el contenedor temporal de Trivy tienen sistemas de archivos separados. El JAR que se copia a la imagen de aplicación tampoco contiene todo el repositorio. Para analizar los ficheros versionados sin compartir el workspace completo se utiliza `git archive` y se transfiere el TAR por stdin:
+
+```groovy
+sh '''
+    SOURCE_ARCHIVE=$(mktemp)
+    trap 'rm -f "$SOURCE_ARCHIVE"' EXIT
+    git archive --format=tar HEAD > "$SOURCE_ARCHIVE"
+
+    docker compose -p jenkins-ci-cd-playground run \
+        --rm --no-deps -T \
+        --entrypoint /bin/sh trivy-mysourcecode -c '
+            mkdir -p /tmp/source &&
+            tar -xf - -C /tmp/source &&
+            cd /tmp/source &&
+            exec trivy fs \
+                --scanners secret,misconfig \
+                --offline-scan \
+                --format json \
+                --exit-code 0 \
+                .
+        ' < "$SOURCE_ARCHIVE" > trivy-mysourcecode-report.json
+'''
+```
+
+- `git archive` exporta el commit actual; no incluye todo el historial, los archivos no versionados ni los resultados de compilación no versionados.
+- `mktemp` crea un fichero temporal y `trap` registra su eliminación al salir del shell normalmente o ante errores ordinarios.
+- `--entrypoint /bin/sh ... -c` permite preparar los ficheros antes de ejecutar Trivy; `tar -xf - -C /tmp/source` extrae el TAR desde stdin.
+- `&&` impide continuar si falla un paso previo y `exec` sustituye la shell por el proceso Trivy.
+- stdout vuelve al workspace de Jenkins como JSON, archivado tras el escaneo con fingerprint.
+
+```mermaid
+flowchart LR
+    subgraph J[Jenkins]
+        C[Commit Git] --> T[git archive - TAR]
+        R[Informe JSON] --> A[Archivar artefacto]
+    end
+    subgraph S[Trivy temporal sin socket]
+        X[Extraer TAR] --> F[trivy fs secret y misconfig]
+    end
+    T -->|stdin| X
+    F -->|stdout| R
+```
+
+Durante la primera integración se observó un `429 Too Many Requests` de Maven Central al resolver un BOM de Spring Data, con `Retry-After: 1800`. Se añadió `--offline-scan` para evitar consultas remotas de resolución de dependencias. Este modo no deshabilita todo acceso a Internet y puede limitar la resolución de dependencias; las vulnerabilidades de los JAR empaquetados se siguen analizando con Trivy Image. Se comprobó la generación del informe de código fuente tras el cambio.
+
+#### 6.24.3–6.24.4. SourceCode Security Gate
+
+El primer informe de configuración detectó la regla DS-0002 (HIGH, usuario no root no declarado explícitamente) en `Dockerfile.jenkins` y DS-0026 (LOW, ausencia de HEALTHCHECK) en ambos Dockerfiles. La imagen oficial Jenkins ya utilizaba un usuario no root; la declaración `USER jenkins` hace explícita esa intención para el análisis estático. No elimina los privilegios derivados del socket Docker.
+
+Se añadió la etapa `SourceCode Security Gate` tras `Quality Gate` y antes de `Package`. Usa el informe `trivy-mysourcecode-report.json` ya archivado; no ejecuta otro escaneo. Comprueba `ArtifactType == 'filesystem'`, recorre `Results` (o lista vacía si no existe), cuenta `Secrets` y las `Misconfigurations` con `Status == 'FAIL'` y severidad HIGH o CRITICAL. Llama a `error()` cuando se incumple la política.
+
+| Hallazgo | Política |
+| --- | --- |
+| Cualquier secreto detectado | Bloquear |
+| Misconfiguration HIGH o CRITICAL con estado FAIL | Bloquear |
+| Misconfiguration MEDIUM o LOW | Registrar, no bloquear |
+
+La validación de estructura es básica, no una validación completa de esquema. Los resultados limpios comunicados fueron:
 
 ```text
-Volume jenkins-ci-cd-playground_trivy_cache Created
-Version: 0.77.0
+Secrets detected: 0
+HIGH misconfigurations: 0
+CRITICAL misconfigurations: 0
+SourceCode Security Gate PASSED
+HIGH vulnerabilities: 0
+CRITICAL vulnerabilities: 0
+Security Gate PASSED
 ```
 
-El socket permite consultar el motor compartido y es un acceso privilegiado, también para Trivy. El volumen `trivy_cache` está destinado a reutilizar las bases de datos y la caché. Se ha comprobado su creación, no la descarga de la base de datos.
+#### 6.24.5–6.24.6. Pruebas controladas y recuperación
 
-#### 6.23.3. Primer análisis (pendiente de ejecución)
+| Prueba versionada | Resultado observado |
+| --- | --- |
+| Configuración segura `USER jenkins` | PASS |
+| Cambio temporal a `USER root` en `Dockerfile.jenkins`, sin reconstruir Jenkins | FAILURE; SECRETS=0, HIGH=1, CRITICAL=0 |
+| Restauración de `USER jenkins` | SUCCESS |
+| Fichero temporal `security-check.txt` con marcador de clave privada inválida | FAILURE; SECRETS=1, HIGH=0, CRITICAL=0 |
+| Eliminación del fichero temporal y continuación de las mejoras | SUCCESS en builds posteriores |
 
-Próximo paso desde la raíz del proyecto en PowerShell:
+Cada ejercicio se registró mediante commits específicos, sin credenciales reales. El gate bloquea antes de empaquetar y construir la imagen, aplicando **Shift Left Security**. El marcador ficticio puede permanecer en el historial Git; este análisis solo cubre los ficheros exportados del commit actual. Si se expusiera un secreto real, habría que revocarlo o rotarlo, no solo borrar el fichero. Restringir el acceso a los informes de secretos y evitar mostrar sus valores en logs o documentación.
 
-```powershell
-$image = docker inspect --format '{{.Image}}' playground-staging
-docker compose run --rm trivy image --image-src docker --scanners vuln $image
-```
+#### 6.24.7–6.24.8. HEALTHCHECK de aplicación y Jenkins
 
-El objetivo es analizar primero todas las severidades, interpretar CVE, versiones instaladas y versiones corregidas, y posteriormente definir una política de bloqueo. No se dispone aún de un informe, no se han definido umbrales de severidad y no se ha integrado Trivy en el Jenkinsfile. La rama `Security Scan` sigue ejecutando `sleep 3`. Si se decide invocar Compose desde Jenkins, se deberá incorporar y comprobar el plugin CLI de Compose y mantener consistente el nombre del proyecto y la caché compartida.
+Los dos Dockerfiles incorporan `HEALTHCHECK`; su configuración funcional se recoge en las secciones 6.1 y 6.3. La aplicación comprueba liveness de Spring Boot Actuator y Jenkins comprueba que su página de login responde vía HTTP.
+
+| Parámetro | Aplicación | Jenkins |
+| --- | --- | --- |
+| Endpoint interno | `/actuator/health/liveness` | `/login` |
+| Puerto interno | 8080 | 8080 |
+| Intervalo | 30 s | 30 s |
+| Timeout | 5 s | 5 s |
+| Start period | 30 s | 60 s |
+| Fallos consecutivos | 3 | 3 |
+| Usuario declarado | UID 10001 | jenkins |
+
+`curl --fail` devuelve error ante respuestas HTTP de error; `|| exit 1` comunica el fallo de la comprobación a Docker. El estado pasa de `starting` a `healthy` cuando la comprobación tiene éxito, y puede pasar a `unhealthy` tras fallos consecutivos. Docker continúa comprobando la salud, pero no reinicia automáticamente un contenedor solo por estar `unhealthy`. El login HTTP no comprueba todos los jobs ni plugins de Jenkins.
+
+| | Docker HEALTHCHECK | Smoke test Jenkins |
+| --- | --- | --- |
+| Frecuencia | Periódica durante la ejecución | Después del despliegue |
+| Aplicación | Liveness | Readiness |
+| Objetivo | Estado de salud del contenedor | Validar que el servicio está preparado |
+| Rollback | No lo activa por sí solo | Sí, ante fallo con indicador activo |
+
+Se indicó reconstruir únicamente Jenkins, cuando no haya builds en curso, con `docker compose up -d --build --no-deps jenkins`, conservando `jenkins_data`. Si cambia su IP interna, revisar la excepción de webhook de SonarQube. Se confirmó `Finished: SUCCESS` y ambos contenedores, Jenkins y staging, en verde en Docker Desktop. No se ha probado una transición controlada a `unhealthy` ni se ha confirmado el HEALTHCHECK en una nueva promoción a producción.
+
+#### Resumen de controles y artefactos
+
+| Control | Política | Evidencia |
+| --- | --- | --- |
+| Tests y Quality Gate | Tests correctos y cobertura mínima del 80 %, además de las condiciones de SonarQube | JUnit, JaCoCo y SonarQube |
+| SourceCode Security Gate | 0 secretos y 0 configuraciones HIGH/CRITICAL fallidas | `trivy-mysourcecode-report.json` |
+| Image Security Gate | 0 vulnerabilidades HIGH/CRITICAL | `trivy-report.json` |
+| Smoke test | Readiness correcto tras despliegue | Console Output |
+| HEALTHCHECK | Disponibilidad periódica | Estado Docker |
+| Promoción | Digest seleccionado y aprobación manual | `validated-staging-image.txt` |
+
+Los informes Trivy quedan asociados al build y al commit mediante el historial de Jenkins y el archivado con fingerprint. La retención existente de artefactos sigue siendo aplicable: no se conservan indefinidamente. El Jenkinsfile completo se mantiene en el [repositorio](./Jenkinsfile), evitando duplicar su implementación en este documento.
 
 ### Estado de la fase 6
 
 | Comprobación | Estado |
 | --- | --- |
-| Dockerfiles, CLI, Buildx y acceso al motor | ✅ |
+| Dockerfiles, CLI, Buildx, Compose y acceso al motor | ✅ |
 | Build versionado, push y pull autenticado de GHCR | ✅ |
 | Despliegue real local en staging y producción | ✅ |
 | Smoke tests automáticos de readiness | ✅ |
 | Promoción por digest con aprobación manual | ✅ |
 | Refactorización de cinco funciones | ✅ |
 | Rollback en ambos entornos: fallo, imagen restaurada y salud | ✅ |
-| Trivy bajo demanda en Compose, versión y volumen | ✅ |
-| Primer escaneo, política de seguridad y automatización en Jenkins | ⏳ |
-| Rollback en builds abortados, health automático de recuperación, retención y hardening | ⏳ |
+| Trivy Image Scan, informe JSON y Security Gate | ✅ |
+| Corrección de vulnerabilidades HIGH de imagen | ✅ |
+| Trivy Filesystem, informe JSON y SourceCode Security Gate | ✅ |
+| Bloqueo por configuración insegura y secreto ficticio | ✅ |
+| HEALTHCHECK de Jenkins y staging | ✅ Ambos en verde |
+| Fase 6.25: rollback en builds abortados, health automático de recuperación, retención y hardening | ⏳ Pendiente |
 
 ## ⚠️ Consideraciones de seguridad y operación
 
@@ -1637,7 +1850,7 @@ El objetivo es analizar primero todas las severidades, interpretar CVE, versione
 - Los volúmenes persistentes contienen información sensible y deben protegerse y respaldarse según las necesidades del entorno. H2, HTTP interno y la desactivación de comprobaciones de Elasticsearch son decisiones exclusivas del laboratorio; no constituyen una configuración de producción.
 - Se han configurado políticas de retención (10 builds y artefactos de 5 builds), timeout y exclusión de ejecuciones concurrentes.
 - Los builds pueden lanzarse manualmente o mediante `pollSCM`. No hay webhook de GitHub; el webhook interno de SonarQube sí está configurado. Mantener la validación de URLs habilitada y permitir únicamente la IP privada necesaria de Jenkins.
-- El análisis de calidad y el bloqueo por Quality Gate son reales. Los despliegues son reales en el laboratorio y la recuperación ha sido probada. La rama de análisis independiente de vulnerabilidades sigue simulada; Trivy está preparado, no integrado. La aprobación manual no sustituye los controles de acceso ni las estrategias de recuperación robustas.
+- El análisis de calidad y el bloqueo por Quality Gate son reales. Los despliegues son reales en el laboratorio y la recuperación ha sido probada. Trivy Image y Filesystem están integrados con dos Security Gates verificados. Los informes pueden incluir datos sensibles; proteger su acceso y su retención. La aprobación manual no sustituye los controles de acceso ni las estrategias de recuperación robustas.
 - La versión de build es independiente de la versión Maven y se utiliza como tag Docker. Producción ya promociona la referencia por digest de staging sin recompilar. La retención de artefactos debe preservar el TXT del build que se quiera promocionar.
 - El acceso al socket Docker otorga un control equivalente al del administrador del motor. El GID `0` observado es específico del laboratorio; no es una configuración portátil ni de mínimo privilegio. En producción, utilizar agentes de construcción aislados y credenciales de alcance reducido.
 - El paquete GHCR es privado. Proteger y renovar el PAT de publicación; para despliegues usar una credencial de solo lectura cuando sea posible. No imprimir tokens, desactivar el trazado durante el login y garantizar la limpieza de la autenticación incluso si falla el push.
@@ -1657,9 +1870,9 @@ El objetivo es analizar primero todas las severidades, interpretar CVE, versione
 - [x] Configurar el webhook interno y comprobar el rechazo de un Quality Gate.
 - [x] Generar cobertura con JaCoCo y recuperar el Quality Gate con 100 % de cobertura.
 - [x] Crear el Dockerfile de la aplicación, construir y ejecutar la imagen localmente y comprobar Actuator.
-- [ ] Incorporar un análisis real de vulnerabilidades.
+- [x] Incorporar análisis real de vulnerabilidades de imagen con Trivy.
 - [ ] Mejorar la gestión de errores y las notificaciones.
-- [x] Personalizar Jenkins con Docker CLI y Buildx y habilitar acceso al Docker Engine.
+- [x] Personalizar Jenkins con Docker CLI, Buildx y Compose y habilitar acceso al Docker Engine.
 - [x] Automatizar la construcción y el versionado de imágenes mediante `APP_VERSION`.
 - [x] Publicar imágenes en GHCR privado y comprobar su descarga autenticada.
 - [ ] Garantizar logout y limpieza de credenciales incluso en caso de fallo; gestionar retención de imágenes.
@@ -1669,7 +1882,13 @@ El objetivo es analizar primero todas las severidades, interpretar CVE, versione
 - [x] Promover la misma imagen a producción por digest con aprobación manual.
 - [x] Extraer cinco funciones reutilizables y verificar los fallos controlados tras la refactorización.
 - [x] Configurar Trivy 0.77.0 en Compose bajo demanda y verificar su versión.
-- [ ] Ejecutar el primer escaneo, definir el Security Gate e integrar Trivy en Jenkins.
+- [x] Integrar Trivy Image y evaluar el informe JSON con un Security Gate.
+- [x] Corregir vulnerabilidades HIGH sin relajar la política de seguridad.
+- [x] Integrar Trivy Filesystem en paralelo con SonarQube y su SourceCode Security Gate.
+- [x] Verificar el bloqueo ante configuración insegura y secreto ficticio, y recuperar SUCCESS.
+- [x] Incorporar HEALTHCHECK en ambos Dockerfiles y verificar Jenkins y staging saludables.
+- [ ] Fase 6.25: gestionar el primer despliegue fallido sin imagen previa y validar el digest recuperado.
+- [ ] Mejorar la retención de artefactos y la limpieza segura de imágenes.
 - [ ] Cubrir builds abortados y comprobar automáticamente la salud tras rollback.
 - [ ] Explorar despliegues en Kubernetes mediante Helm.
 

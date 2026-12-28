@@ -151,6 +151,7 @@ pipeline {
         stage('Build Information') {
                 steps {
                     echo " >>>>>>>>>>>>>>> STAGE: [Build Information] <<<<<<<<<<<<<<< "
+                    echo "Mostrar los datos del build, el commit y el entorno para garantizar la trazabilidad de la ejecución."
                     echo "Build number: ${env.BUILD_NUMBER}"
                     echo "Job name: ${env.JOB_NAME}"
                     echo "Git commit: ${env.GIT_COMMIT}"
@@ -167,6 +168,7 @@ pipeline {
         stage('Credentials Demo') {
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Credentials Demo] <<<<<<<<<<<<<<< "
+                echo "Comprobar el acceso seguro a las credenciales de Jenkins sin exponer su contenido."
                 withCredentials([ // withCredentials: recupera temporalmente la credencial.
                     string(credentialsId: 'demo-api-token', // credentialsId: identifica la credencial almacenada en Jenkins.
                            variable: 'API_TOKEN') // variable: nombre de la variable de entorno que contendrá el secreto.
@@ -190,6 +192,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Compile] <<<<<<<<<<<<<<< "
+                echo "Compilar el código Java con Maven para detectar errores de compilación."
                 sh 'mvn clean compile'
             }
         }
@@ -202,6 +205,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Test] <<<<<<<<<<<<<<< "
+                echo "Ejecutar los tests automatizados y generar el informe de cobertura con JaCoCo."
                 sh 'mvn test'
             }
         }
@@ -219,6 +223,7 @@ pipeline {
                 stage('Code Quality') {
                     steps {
                         echo " >>>>>>>>>>>>>>> STAGE: [Code Quality] <<<<<<<<<<<<<<< "
+                        echo "Analizar la calidad del código con SonarQube y enviar los resultados para su evaluación."
                        withSonarQubeEnv('SonarQube') {
                                    sh '''
                                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar \
@@ -231,6 +236,7 @@ pipeline {
                 stage('SourceCode Security Scan') {
                     steps {
                             echo " >>>>>>>>>>>>>>> STAGE: [SourceCode Security Scan] <<<<<<<<<<<<<<< "
+                            echo "Analizar los ficheros versionados del repositorio con Trivy para detectar secretos y configuraciones inseguras, y archivar el informe."
 
                             sh '''
                                 SOURCE_ARCHIVE=$(mktemp)
@@ -271,6 +277,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Quality Gate] <<<<<<<<<<<<<<< "
+                echo "Comprobar los criterios de calidad definidos en SonarQube y detener el pipeline si no se cumplen."
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true // Espera el resultado del Quality Gate de SonarQube.Interrumpe el pipeline si no se supera el Quality Gate.
                 }
@@ -285,6 +292,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Package] <<<<<<<<<<<<<<< "
+                echo "Empaquetar la aplicación en un JAR sin repetir los tests ya ejecutados."
                 sh 'mvn package -DskipTests'
             }
         }
@@ -297,6 +305,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Build Docker Image] <<<<<<<<<<<<<<< "
+                echo "Construir una imagen Docker versionada de la aplicación comprobando si hay una imagen base más reciente."
                 // --pull obliga a Docker a comprobar si existe una versión más reciente de la imagen base. (solucionar vulnerabilidades)
                 sh 'docker build --pull -t "$APP_NAME:$APP_VERSION" .'
             }
@@ -310,6 +319,7 @@ pipeline {
             }
             steps {
                     echo " >>>>>>>>>>>>>>> STAGE: [Trivy Security Scan] <<<<<<<<<<<<<<< "
+                    echo "Analizar las vulnerabilidades de la imagen Docker con Trivy y archivar el informe JSON."
 
                     sh '''
                         docker compose -p jenkins-ci-cd-playground run --rm --no-deps -T trivy image \
@@ -336,6 +346,7 @@ pipeline {
             }
              steps {
                     echo " >>>>>>>>>>>>>>> STAGE: [Security Gate] <<<<<<<<<<<<<<< "
+                    echo "Evaluar el informe de Trivy y bloquear la publicación si existen vulnerabilidades HIGH o CRITICAL."
 
                     script {
                         def report = readJSON file: 'trivy-report.json',
@@ -381,6 +392,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Push Docker Image] <<<<<<<<<<<<<<< "
+                echo "Publicar la imagen validada por los controles de calidad y vulnerabilidades en GitHub Container Registry."
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'ghcr-credentials',
@@ -406,6 +418,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Staging] <<<<<<<<<<<<<<< "
+                echo "Desplegar la imagen en staging conservando la referencia anterior para permitir un rollback."
                 script {
                     env.PREVIOUS_STAGING_IMAGE = getPreviousImage('playground-staging')
                     echo "Previous staging image: ${env.PREVIOUS_STAGING_IMAGE}"
@@ -438,6 +451,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Staging Smoke Test] <<<<<<<<<<<<<<< "
+                echo "Comprobar que la aplicación está disponible en staging y archivar el digest de la imagen validada."
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
                     smokeTest('playground-staging')
@@ -483,6 +497,7 @@ pipeline {
             steps {
 
                 echo " >>>>>>>>>>>>>>> STAGE: [Retrieve Validated Staging Image] <<<<<<<<<<<<<<< "
+                echo "Recuperar el digest archivado del build de staging seleccionado para promover exactamente esa imagen a producción."
                 script {
                     if (!(params.STAGING_BUILD_NUMBER ==~ /[1-9][0-9]*/)) {
                         error('A valid staging build number is required')
@@ -514,6 +529,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Deploy to Production] <<<<<<<<<<<<<<< "
+                echo "Solicitar aprobación manual y desplegar en producción la imagen validada en staging sin reconstruirla, conservando la referencia anterior para rollback."
                 input message: "Promote staging build #${params.STAGING_BUILD_NUMBER} to production?\nImage: ${env.PROMOTED_IMAGE}",
                       ok: 'Deploy'
                 echo "Deploying ${env.PROMOTED_IMAGE} to production"
@@ -549,6 +565,7 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Production Smoke Test] <<<<<<<<<<<<<<< "
+                echo "Comprobar que la aplicación está disponible en producción y desactivar el rollback si la comprobación es satisfactoria."
                  script {
                     smokeTest('playground-production')
                     env.PRODUCTION_ROLLBACK_REQUIRED = 'false'

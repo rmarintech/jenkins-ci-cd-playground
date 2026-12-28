@@ -246,6 +246,7 @@ pipeline {
                                         cd /tmp/source &&
                                         exec trivy fs \
                                             --scanners secret,misconfig \
+                                            --offline-scan \
                                             --format json \
                                             --exit-code 0 \
                                             .

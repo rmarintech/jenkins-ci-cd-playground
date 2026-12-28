@@ -1,6 +1,11 @@
 # Imagen base con Java 21 JRE
 FROM eclipse-temurin:21-jre
 
+# Update base image system packages to address vulnerabilities
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 # Directorio de trabajo dentro del contenedor
 WORKDIR /app
 

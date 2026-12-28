@@ -228,12 +228,36 @@ pipeline {
                     }
                 }
 
-                stage('Security Scan') {
+                stage('SourceCode Security Scan') {
                     steps {
-                        echo " >>>>>>>>>>>>>>> STAGE: [Security Scan] <<<<<<<<<<<<<<< "
-                        echo 'Scanning security vulnerabilities...'
-                        sh 'sleep 3'
-                    }
+                            echo " >>>>>>>>>>>>>>> STAGE: [SourceCode Security Scan] <<<<<<<<<<<<<<< "
+
+                            sh '''
+                                SOURCE_ARCHIVE=$(mktemp)
+                                trap 'rm -f "$SOURCE_ARCHIVE"' EXIT
+
+                                git archive --format=tar HEAD > "$SOURCE_ARCHIVE"
+
+                                docker compose -p jenkins-ci-cd-playground run \
+                                    --rm --no-deps -T \
+                                    --entrypoint /bin/sh trivy-mysourcecode -c '
+                                        mkdir -p /tmp/source &&
+                                        tar -xf - -C /tmp/source &&
+                                        cd /tmp/source &&
+                                        exec trivy fs \
+                                            --scanners secret,misconfig \
+                                            --format json \
+                                            --exit-code 0 \
+                                            .
+                                    ' < "$SOURCE_ARCHIVE" > trivy-mysourcecode-report.json
+                            '''
+                        }
+                        post {
+                            success {
+                                archiveArtifacts artifacts: 'trivy-mysourcecode-report.json',
+                                                 fingerprint: true
+                            }
+                        }
                 }
             }
         }

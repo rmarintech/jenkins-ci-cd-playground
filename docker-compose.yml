@@ -36,6 +36,14 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - trivy_cache:/root/.cache/
 
+  trivy-mysourcecode:
+    # Análisis del código fuente sin acceso al Docker Engine
+    image: aquasec/trivy:0.77.0
+    profiles:
+      - tools
+    volumes:
+      - trivy_cache:/root/.cache/
+
 volumes:
   jenkins_data:
     name: jenkins-ci-cd-playground_jenkins_data

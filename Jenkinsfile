@@ -647,7 +647,7 @@ pipeline {
                 }
         }
 
-        failure {
+        unsuccessful {
              script {
                     if (env.STAGING_ROLLBACK_REQUIRED == 'true') {
                         rollback(

@@ -272,7 +272,8 @@ pipeline {
             }
             steps {
                 echo " >>>>>>>>>>>>>>> STAGE: [Build Docker Image] <<<<<<<<<<<<<<< "
-                sh 'docker build -t "$APP_NAME:$APP_VERSION" .'
+                // --pull obliga a Docker a comprobar si existe una versión más reciente de la imagen base. (solucionar vulnerabilidades)
+                sh 'docker build --pull -t "$APP_NAME:$APP_VERSION" .'
             }
         }
 

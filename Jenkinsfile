@@ -523,7 +523,6 @@ pipeline {
                 echo " >>>>>>>>>>>>>>> Comprobar que la aplicación está disponible en staging y archivar el digest de la imagen validada."
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
-                 error('Simulated first deployment failure')
                     smokeTest('playground-staging')
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }

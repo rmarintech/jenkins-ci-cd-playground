@@ -1,3 +1,8 @@
+// docker inspect --format '{{.Image}}' playground-staging
+// docker inspect --format '{{.Image}}' playground-production
+// docker image inspect --format '{{json .RepoDigests}}' "$(docker inspect --format '{{.Image}}' playground-staging)"
+// docker image inspect --format '{{json .RepoDigests}}' "$(docker inspect --format '{{.Image}}' playground-production)"
+
 String getPreviousImage(String containerName) {
     String imageId = ''
 
@@ -36,10 +41,15 @@ void pullImage(String image) {
 
                 DOCKER_CONFIG=$(mktemp -d)
                 export DOCKER_CONFIG
-                trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 
-                echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                cleanup() {
+                    docker logout ghcr.io || echo "Warning: Docker logout failed"
+                    rm -rf "$DOCKER_CONFIG"
+                    echo "Temporary Docker configuration removed"
+                }
+                trap cleanup EXIT
 
+                printf '%s\\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
                 docker pull "$TARGET_IMAGE"
             '''
         }
@@ -469,11 +479,26 @@ pipeline {
                         passwordVariable: 'GHCR_TOKEN'
                     )
                 ]) {
+                    // trap cleanup EXIT	Ejecutar la limpieza al finalizar el shell, incluso ante errores ordinarios:
+                    // mktemp: Al exportar DOCKER_CONFIG al tempdir, indicamos a Docker que utilice ese directorio en lugar del predeterminado.
+                    // rm: eliminamos el dir con las credenciales
                     sh '''
-                        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+                        set +x
+
+                        DOCKER_CONFIG=$(mktemp -d)
+                        export DOCKER_CONFIG
+
+                        cleanup() {
+                            docker logout ghcr.io || echo "Warning: Docker logout failed"
+                            rm -rf "$DOCKER_CONFIG"
+                            echo "Temporary Docker configuration removed"
+                        }
+                        trap cleanup EXIT
+
+                        printf '%s\\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
                         docker tag "$APP_NAME:$APP_VERSION" "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
                         docker push "ghcr.io/rmarintech/$APP_NAME:$APP_VERSION"
-                        docker logout ghcr.io
+
                     '''
                 }
             }

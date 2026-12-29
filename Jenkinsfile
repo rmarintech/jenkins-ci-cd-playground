@@ -2,6 +2,8 @@
 // docker inspect --format '{{.Image}}' playground-production
 // docker image inspect --format '{{json .RepoDigests}}' "$(docker inspect --format '{{.Image}}' playground-staging)"
 // docker image inspect --format '{{json .RepoDigests}}' "$(docker inspect --format '{{.Image}}' playground-production)"
+// docker inspect --format '{{.Name}} {{.Image}}' playground-staging playground-production
+// docker images --filter "reference=jenkins-ci-cd-playground:*" --filter "reference=ghcr.io/rmarintech/jenkins-ci-cd-playground:*"
 
 String getPreviousImage(String containerName) {
     String imageId = ''
@@ -168,6 +170,11 @@ pipeline {
             name: 'KEEP_STAGING_BUILD',
             defaultValue: false,
             description: 'Preserve this staging build and its artifacts for future promotion'
+        )
+        choice(
+            name: 'LOCAL_IMAGE_CLEANUP',
+            choices: ['none', 'dry-run', 'apply'],
+            description: 'Local Docker image retention policy'
         )
     }
 
@@ -673,6 +680,31 @@ pipeline {
                  script {
                     smokeTest('playground-production')
                     env.PRODUCTION_ROLLBACK_REQUIRED = 'false'
+                }
+            }
+        }
+
+        stage('Local Docker Image Cleanup') {
+            when {
+                expression {
+                    params.DEPLOY_ENV == 'development' &&
+                    params.LOCAL_IMAGE_CLEANUP != 'none'
+                }
+            }
+
+            steps {
+                echo " >>>>>>>>>>>>>>> STAGE: [Local Docker Image Cleanup] <<<<<<<<<<<<<<< "
+                echo " >>>>>>>>>>>>>>> Limpieza a los builds. Ejecutada en development para separar las tareas de mantenimiento de los despliegues de staging y producción "
+
+               // none	    Omite el stage. Opción predeterminada.
+               // dry-run	Muestra qué imágenes eliminaría.
+               // apply	    Ejecuta la limpieza real.
+                script {
+                    if (params.LOCAL_IMAGE_CLEANUP == 'apply') {
+                        sh 'bash scripts/docker-image-cleanup.sh --apply'
+                    } else {
+                        sh 'bash scripts/docker-image-cleanup.sh --dry-run'
+                    }
                 }
             }
         }

@@ -585,6 +585,11 @@ pipeline {
                         'validated-staging-image.txt'
                     ).trim()
 
+                    // Esta validación comprueba el formato y el repositorio de destino, no la autenticidad del artefacto.
+                    String expectedPrefix = "ghcr.io/rmarintech/${env.APP_NAME}@sha256:"
+                    if (!env.PROMOTED_IMAGE.startsWith(expectedPrefix) || !(env.PROMOTED_IMAGE.substring(expectedPrefix.length()) ==~ /[0-9a-f]{64}/)) {
+                        error('Invalid image digest for production promotion')
+                    }
                     echo "Image selected for promotion: ${env.PROMOTED_IMAGE}"
                 }
             }

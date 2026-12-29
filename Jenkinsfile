@@ -164,6 +164,11 @@ pipeline {
             description: 'Staging build number to promote to production',
             trim: true
         )
+        booleanParam(
+            name: 'KEEP_STAGING_BUILD',
+            defaultValue: false,
+            description: 'Preserve this staging build and its artifacts for future promotion'
+        )
     }
 
     environment {
@@ -688,6 +693,11 @@ pipeline {
                     if (params.DEPLOY_ENV != 'production') {
                         archiveArtifacts artifacts: 'target/*.jar',
                                          fingerprint: true
+                    }
+                    if (params.DEPLOY_ENV == 'staging' && params.KEEP_STAGING_BUILD) {
+                        // permite proteger el build y sus artefactos frente a la política normal de eliminación de Jenkins.
+                        currentBuild.keepLog = true
+                        echo "Staging build #${env.BUILD_NUMBER} marked to keep forever"
                     }
                 }
         }

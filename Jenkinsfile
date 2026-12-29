@@ -84,7 +84,20 @@ void smokeTest(String containerName) {
 
 void rollback(String containerName, String previousImage, int port) {
     if (!previousImage?.trim()) {
-        echo "Rollback unavailable for ${containerName}: no previous image"
+         echo "No previous image available for ${containerName}"
+
+            // eliminar el contenedor fallido y recuperar el estado inicial: ningún contenedor desplegado
+            withEnv(["TARGET_CONTAINER=${containerName}"]) {
+                sh '''
+                    CONTAINER_ID=$(docker container ls -aq --filter "name=^/$TARGET_CONTAINER$")
+
+                    if [ -n "$CONTAINER_ID" ]; then
+                        docker rm -f "$CONTAINER_ID"
+                    fi
+                '''
+            }
+
+            echo "First deployment failed. Initial state restored for ${containerName}"
         return
     }
 
@@ -510,6 +523,7 @@ pipeline {
                 echo " >>>>>>>>>>>>>>> Comprobar que la aplicación está disponible en staging y archivar el digest de la imagen validada."
                 // Si el smoke test es correcto, ya no necesitamos realizar un rollback.
                 script {
+                 error('Simulated first deployment failure')
                     smokeTest('playground-staging')
                     env.STAGING_ROLLBACK_REQUIRED = 'false'
                 }
